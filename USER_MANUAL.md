@@ -6,14 +6,14 @@ Open [Analog Media Tracker](https://gwinnc.github.io/AnalogMediaTracker/) in a w
 
 Your records are saved in the browser on the device you use. They are not synced between devices or shared with other people. If you clear this browser's site data, you may lose your collection. Export backups regularly and keep them somewhere safe.
 
-## Add or edit a record
+## Add or edit vinyl and movies
 
-1. Open **Add a record**.
-2. Enter the artist and album name. Both are required.
-3. Optionally add up to four album-art images. The first image is the cover. Choose **Make cover** under another image to change it. Select × to remove an image, or select an image to view it larger.
-4. Add track details as needed: side, track number, song title, and issue or scratch notes. Choose **Add Another Track** to add more tracks.
-5. Add any other details you want, such as replacement status, vinyl and sleeve condition, genre, storage location, release date, pressing year, price paid, or owner.
-6. Choose **Save Record**.
+Choose **Vinyl** or **Movies** above the collection to switch catalogs.
+
+- In **Vinyl**, enter the artist and album name, then add tracks and any pressing, condition, replacement, genre, storage, price, or owner details.
+- In **Movies**, enter a title. Choose DVD, Blu-ray, or VHS (DVD is selected by default); director, cinematographer, actors, release year, genre, storage location, price, and owner are optional.
+- Optionally add up to four cover-art images. The first image is the cover. Choose **Make cover** under another image to change it. Select × to remove an image, or select an image to view it larger.
+- Choose **Save Record** or **Save Movie**.
 
 To edit a record, choose **View / Edit** in Table or Gallery view. Make your changes and save them. Choose **Cancel Edit** to leave without saving.
 
@@ -21,7 +21,7 @@ To edit a record, choose **View / Edit** in Table or Gallery view. Make your cha
 
 - Switch between **Table**, a list of records, and **Gallery**, album cards with cover art.
 - Select a cover image to open it larger.
-- Use **Sort by**, **Filter by genre**, **Filter by owner**, and **Replacement filter** to sort or narrow the list. Search checks artist, album, genre, owner, storage location, track titles, and issue notes.
+- Use **Sort by**, **Filter by genre**, and **Filter by owner** to sort or narrow either catalog. Vinyl also has a replacement filter. Search movies by title, director, actors, cinematographer, format, genre, owner, or storage location; search vinyl by artist, album, genre, owner, storage location, track titles, and issue notes.
 - When sorted by **Artist (A–Z)**, use the A–Z buttons to jump to an artist. In mobile Gallery view, the letter menu is beside the cards on the right.
 - **Shopping view** is available in Table view. It hides some details while you shop; choose **Show full collection** to return.
 - Use the **Dark mode** switch to choose a theme, or choose **Use system** to follow your device setting.
@@ -32,7 +32,7 @@ Choose **Delete** and confirm. You can choose **Undo** within 10 seconds. After 
 
 ## Back up or move your collection
 
-- Choose **Export Backup** to download a backup of all records.
+- Open **Backup and help** to find backup and guide controls. Choose **Export Backup** to download a backup of all records.
 - To back up only one owner's records, select that owner in **Filter by owner**, then choose **Export Selected Owner**.
 - The JSON backup includes records and album-art images. Keep it somewhere safe; it may contain personal information.
 - To move records to another device, transfer the backup file there, select it under **Restore from backup file**, review the preview, and choose **Restore backup**.

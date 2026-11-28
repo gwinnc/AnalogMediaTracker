@@ -21,9 +21,28 @@ function isValidTrack(track) {
 }
 
 function isValidAlbum(album) {
+  if (
+    album &&
+    typeof album === "object" &&
+    album.mediaType === "movie"
+  ) {
+    return (
+      typeof album.id === "string" &&
+      album.id.trim() !== "" &&
+      typeof album.title === "string" &&
+      album.title.trim() !== "" &&
+      ["DVD", "Blu-ray", "VHS"].includes(album.format) &&
+      typeof album.director === "string" &&
+      typeof album.cinematographer === "string" &&
+      typeof album.actors === "string" &&
+      typeof album.releaseYear === "string"
+    );
+  }
+
   return (
     album &&
     typeof album === "object" &&
+    (album.mediaType === undefined || album.mediaType === "vinyl") &&
     typeof album.id === "string" &&
     album.id.trim() !== "" &&
     typeof album.artist === "string" &&
@@ -89,7 +108,7 @@ exportOwnerBackupButton.addEventListener("click", async () => {
     );
 
     if (ownerAlbums.length === 0) {
-      alert(`No albums found for ${selectedOwner}.`);
+      alert(`No records found for ${selectedOwner}.`);
       return;
     }
 
@@ -110,6 +129,18 @@ exportOwnerBackupButton.addEventListener("click", async () => {
 });
 
 function albumSignature(album) {
+  if (album.mediaType === "movie") {
+    return JSON.stringify({
+      mediaType: "movie",
+      title: (album.title || "").trim().toLowerCase(),
+      format: album.format || "",
+      director: (album.director || "").trim().toLowerCase(),
+      cinematographer: (album.cinematographer || "").trim().toLowerCase(),
+      actors: (album.actors || "").trim().toLowerCase(),
+      releaseYear: album.releaseYear || ""
+    });
+  }
+
   // Compare album contents without using the ID.
   // Sorting track copies makes track order irrelevant to duplicate detection.
   const tracks = (album.tracks || [])
@@ -148,7 +179,9 @@ function createBackupRestorePlan(backupAlbums, existingAlbums) {
   for (const originalAlbum of backupAlbums) {
     const album = {
       ...originalAlbum,
-      tracks: originalAlbum.tracks.map((track) => ({ ...track }))
+      ...(Array.isArray(originalAlbum.tracks)
+        ? { tracks: originalAlbum.tracks.map((track) => ({ ...track })) }
+        : {})
     };
 
     const existingIndex = indexById.get(album.id);
@@ -182,11 +215,11 @@ function createBackupRestorePlan(backupAlbums, existingAlbums) {
 function confirmBackupRestore(file, plan) {
   restorePreviewFile.textContent = file.name;
   restorePreviewAdditions.textContent =
-    `Add: ${plan.importedCount} album(s)`;
+    `Add: ${plan.importedCount} record(s)`;
   restorePreviewUpdates.textContent =
-    `Replace existing: ${plan.updatedCount} album(s) with matching IDs`;
+    `Replace existing: ${plan.updatedCount} record(s) with matching IDs`;
   restorePreviewSkips.textContent =
-    `Skip: ${plan.skippedCount} album(s) with matching content`;
+    `Skip: ${plan.skippedCount} record(s) with matching content`;
 
   return new Promise((resolve) => {
     restorePreviewDialog.addEventListener(
@@ -218,11 +251,11 @@ restoreBackupFile.addEventListener("change", async () => {
     }
 
     if (!backup.albums.every(isValidAlbum)) {
-      throw new Error("One or more albums or tracks in the file are invalid.");
+      throw new Error("One or more records or tracks in the file are invalid.");
     }
 
     if (backup.albums.length === 0) {
-      alert("This backup contains no albums.");
+      alert("This backup contains no records.");
       return;
     }
 
@@ -241,8 +274,8 @@ restoreBackupFile.addEventListener("change", async () => {
     await renderAlbums();
 
     alert(
-      `Added ${plan.importedCount} album(s), updated or re-saved ${plan.updatedCount}, ` +
-      `and skipped ${plan.skippedCount} album(s) with matching content.`
+      `Added ${plan.importedCount} record(s), updated or re-saved ${plan.updatedCount}, ` +
+      `and skipped ${plan.skippedCount} record(s) with matching content.`
     );
 
 

@@ -16,7 +16,7 @@
 <body>
 <header class="app-header">
   <div class="app-heading">
-    <p class="app-eyebrow">YOUR VINYL LIBRARY</p>
+    <p class="app-eyebrow">YOUR MEDIA LIBRARY</p>
     <h1>Analog Media Tracker</h1>
     <p class="app-subtitle">Keep your collection organized.</p>
   </div>
@@ -36,28 +36,38 @@
 </header>
 
 <section aria-labelledby="collection-heading">
-  <h2 id="collection-heading">My Collection</h2>
+  <h2 id="collection-heading">My Vinyl Collection</h2>
   <p id="collection-summary" aria-live="polite"></p>
   <p id="collection-stats" aria-live="polite"></p>
 
+  <div class="catalog-tabs" role="group" aria-label="Media catalog">
+    <button type="button" id="vinyl-catalog-toggle" aria-pressed="true">Vinyl</button>
+    <button type="button" id="movie-catalog-toggle" aria-pressed="false">Movies</button>
+  </div>
+
   <div class="collection-controls">
-    <div class="collection-actions">
-      <button type="button" id="export-backup-button">Export Backup</button>
-      <button type="button" id="export-owner-backup-button">Export Selected Owner</button>
-      <a class="user-guide-link" href="./user-guide.html">User Guide</a>
-    </div>
+    <details class="backup-help-panel">
+      <summary>Backup and help</summary>
+      <div class="backup-help-content">
+        <div class="collection-actions">
+          <button type="button" id="export-backup-button">Export Backup</button>
+          <button type="button" id="export-owner-backup-button">Export Selected Owner</button>
+          <a class="user-guide-link" href="./user-guide.html">User Guide</a>
+        </div>
+
+        <div class="filter-field">
+          <label for="restore-backup-file">Restore from backup file</label>
+          <input
+            type="file"
+            id="restore-backup-file"
+            accept=".json,application/json">
+        </div>
+      </div>
+    </details>
 
     <div class="collection-view-toggle" role="group" aria-label="Collection view">
       <button type="button" id="table-view-toggle" aria-pressed="true">Table</button>
       <button type="button" id="gallery-view-toggle" aria-pressed="false">Gallery</button>
-    </div>
-
-    <div class="filter-field">
-      <label for="restore-backup-file">Restore from backup file</label>
-      <input
-        type="file"
-        id="restore-backup-file"
-        accept=".json,application/json">
     </div>
 
     <div class="filter-field">
@@ -96,7 +106,7 @@
       >
     </div>
 
-    <div class="filter-field">
+    <div class="filter-field" id="replacement-filter-field">
       <label for="replacement-filter">Replacement filter</label>
       <select id="replacement-filter">
         <option value="all">Show all albums</option>
@@ -114,7 +124,7 @@
       <div class="table-scroll">
         <table>
           <thead>
-            <tr>
+            <tr id="vinyl-table-header">
               <th scope="col">Artist</th>
               <th scope="col">Album</th>
               <th scope="col">Needs replacement</th>
@@ -125,6 +135,20 @@
               <th scope="col">Storage location</th>
               <th scope="col">Album Release Date</th>
               <th scope="col">Pressing Year</th>
+              <th scope="col">Price paid (USD)</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Last edited</th>
+              <th scope="col">Actions</th>
+            </tr>
+            <tr id="movie-table-header" hidden>
+              <th scope="col">Movie</th>
+              <th scope="col">Format</th>
+              <th scope="col">Director</th>
+              <th scope="col">Cinematographer</th>
+              <th scope="col">Actors</th>
+              <th scope="col">Genre</th>
+              <th scope="col">Storage location</th>
+              <th scope="col">Release year</th>
               <th scope="col">Price paid (USD)</th>
               <th scope="col">Owner</th>
               <th scope="col">Last edited</th>
@@ -144,17 +168,87 @@
 
   </section>
   <details id="add-record-panel">
-    <summary>Add a record</summary>
+    <summary id="add-record-summary">Add a record</summary>
       <section aria-labelledby="add-record-heading">
       <h2 id="add-record-heading">Add a Record</h2>
 
       <form id="album-form">
-    <label for="artist">Artist</label>
-    <input id="artist" name="artist" required>
+    <fieldset id="vinyl-fields" class="record-type-fields">
+      <legend>Vinyl record details</legend>
+      <label for="artist">Artist</label>
+      <input id="artist" name="artist" required>
 
-    <label for="album">Album</label>
-    <input id="album" name="album" required>
-    <label for="album-images">Album Art</label>
+      <label for="album">Album</label>
+      <input id="album" name="album" required>
+
+      <label for="release-date">Album release date</label>
+      <input id="release-date" name="releaseDate" type="date">
+
+      <label for="pressing-year">Pressing year</label>
+      <input id="pressing-year" name="pressingYear" type="number" min="1900" max="2100">
+
+      <label class="needs-replacement-control">
+        <input
+          type="checkbox"
+          id="needs-replacement"
+          name="needsReplacement"
+        >
+        <span>Needs replacement</span>
+      </label>
+
+      <h3>Tracks and issues</h3>
+      <div id="track-list"></div>
+      <button type="button" id="add-track-button">Add Another Track</button>
+
+      <label for="vinyl-condition">Vinyl condition</label>
+      <select id="vinyl-condition" name="vinylCondition">
+        <option value="">Choose a condition</option>
+        <option>Mint</option>
+        <option>Near Mint</option>
+        <option>Very Good Plus</option>
+        <option>Very Good</option>
+        <option>Good</option>
+        <option>Poor</option>
+      </select>
+
+      <label for="sleeve-condition">Sleeve condition</label>
+      <select id="sleeve-condition" name="sleeveCondition">
+        <option value="">Choose a condition</option>
+        <option>Mint</option>
+        <option>Near Mint</option>
+        <option>Very Good Plus</option>
+        <option>Very Good</option>
+        <option>Good</option>
+        <option>Poor</option>
+      </select>
+    </fieldset>
+
+    <fieldset id="movie-fields" class="record-type-fields" hidden disabled>
+      <legend>Movie details</legend>
+      <label for="movie-title">Movie title</label>
+      <input id="movie-title" name="movieTitle" required>
+
+      <label for="movie-format">Media type</label>
+      <select id="movie-format" name="format">
+        <option value="DVD">DVD</option>
+        <option value="Blu-ray">Blu-ray</option>
+        <option value="VHS">VHS</option>
+      </select>
+
+      <label for="movie-director">Director (optional)</label>
+      <input id="movie-director" name="director">
+
+      <label for="movie-cinematographer">Cinematographer (optional)</label>
+      <input id="movie-cinematographer" name="cinematographer">
+
+      <label for="movie-actors">Actors (optional)</label>
+      <textarea id="movie-actors" name="actors" rows="3"></textarea>
+
+      <label for="movie-release-year">Release year</label>
+      <input id="movie-release-year" name="releaseYear" type="number" min="1888" max="2100">
+    </fieldset>
+
+    <label id="cover-image-label" for="album-images">Album Art</label>
       <input
         id="album-images"
         name="albumImages"
@@ -162,44 +256,7 @@
         accept="image/*"
         multiple
       >
-  <div id="album-image-preview" aria-live="polite"></div>
-
-
-    <label class="needs-replacement-control">
-      <input
-        type="checkbox"
-        id="needs-replacement"
-        name="needsReplacement"
-      >
-      <span>Needs replacement</span>
-    </label>
-
-    <h3>Tracks and issues</h3>
-    <div id="track-list"></div>
-
-    <button type="button" id="add-track-button">Add Another Track</button>
-
-    <label for="vinyl-condition">Vinyl condition</label>
-    <select id="vinyl-condition" name="vinylCondition">
-      <option value="">Choose a condition</option>
-      <option>Mint</option>
-      <option>Near Mint</option>
-      <option>Very Good Plus</option>
-      <option>Very Good</option>
-      <option>Good</option>
-      <option>Poor</option>
-    </select>
-
-    <label for="sleeve-condition">Sleeve condition</label>
-    <select id="sleeve-condition" name="sleeveCondition">
-      <option value="">Choose a condition</option>
-      <option>Mint</option>
-      <option>Near Mint</option>
-      <option>Very Good Plus</option>
-      <option>Very Good</option>
-      <option>Good</option>
-      <option>Poor</option>
-    </select>
+    <div id="album-image-preview" aria-live="polite"></div>
 
     <label for="genre">Genre (optional)</label>
     <input
@@ -215,18 +272,6 @@
       name="storageLocation"
       type="text"
       placeholder="e.g., Living room / Shelf 2"
-    >
-
-    <label for="release-date">Album release date</label>
-    <input id="release-date" name="releaseDate" type="date">
-
-    <label for="pressing-year">Pressing year</label>
-    <input
-      id="pressing-year"
-      name="pressingYear"
-      type="number"
-      min="1900"
-      max="2100"
     >
 
     <label for="purchase-price">Price paid (USD)</label>
@@ -265,8 +310,8 @@
       <li id="restore-preview-skips"></li>
     </ul>
     <p class="dialog-note">
-      Existing albums with matching IDs will be replaced by backup versions.
-      Albums missing from this backup will remain in your collection.
+      Existing records with matching IDs will be replaced by backup versions.
+      Records missing from this backup will remain in your collection.
     </p>
     <form method="dialog" class="dialog-actions">
       <button value="cancel">Cancel</button>

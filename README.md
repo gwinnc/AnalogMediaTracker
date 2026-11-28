@@ -1,12 +1,13 @@
 # Analog Media Tracker
 
-Analog Media Tracker is a free, browser-based tool for organizing a vinyl record collection. Open the [app](https://gwinnc.github.io/AnalogMediaTracker/) to start; no account or installation is required.
+Analog Media Tracker is a free, browser-based tool for organizing a vinyl record and movie collection. Open the [app](https://gwinnc.github.io/AnalogMediaTracker/) to start; no account or installation is required.
 
 ## What you can do
 
 - Record artist, album, tracks, condition, pressing details, storage location, price, owner, and notes.
-- Add album-art images.
-- Browse records in a table or gallery, and sort, filter, or search your collection.
+- Catalog movies separately, with DVD, Blu-ray, or VHS format, director, cinematographer, actors, genre, and storage details.
+- Add cover-art images.
+- Browse vinyl and movies in a table or gallery, and sort, filter, or search each catalog.
 - Create JSON backups and restore them on another device.
 - Use the app on desktop or mobile, including as a home-screen shortcut.
 

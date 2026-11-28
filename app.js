@@ -19,6 +19,16 @@ const collectionGallery = document.querySelector("#collection-gallery");
 const collectionViewContent = document.querySelector(".collection-view-content");
 const artistLetterNav = document.querySelector("#artist-letter-nav");
 const addRecordPanel = document.querySelector("#add-record-panel");
+const addRecordSummary = document.querySelector("#add-record-summary");
+const collectionHeading = document.querySelector("#collection-heading");
+const vinylCatalogToggle = document.querySelector("#vinyl-catalog-toggle");
+const movieCatalogToggle = document.querySelector("#movie-catalog-toggle");
+const vinylFields = document.querySelector("#vinyl-fields");
+const movieFields = document.querySelector("#movie-fields");
+const vinylTableHeader = document.querySelector("#vinyl-table-header");
+const movieTableHeader = document.querySelector("#movie-table-header");
+const replacementFilterField = document.querySelector("#replacement-filter-field");
+const coverImageLabel = document.querySelector("#cover-image-label");
 const themeToggle = document.querySelector("#theme-toggle");
 const themeSystemButton = document.querySelector("#theme-system-button");
 const themeModeStatus = document.querySelector("#theme-mode-status");
@@ -33,6 +43,58 @@ let themePreference = "system";
 let undoDeleteAlbum = null;
 let undoDeleteTimer = null;
 let collectionViewMode = "table";
+let catalogMode = "vinyl";
+
+function getRecordType(record) {
+  return record.mediaType === "movie" ? "movie" : "vinyl";
+}
+
+function setCatalogMode(mode, render = true) {
+  catalogMode = mode;
+  const isMovies = mode === "movie";
+
+  vinylCatalogToggle.setAttribute("aria-pressed", String(!isMovies));
+  movieCatalogToggle.setAttribute("aria-pressed", String(isMovies));
+  vinylFields.hidden = isMovies;
+  vinylFields.disabled = isMovies;
+  movieFields.hidden = !isMovies;
+  movieFields.disabled = !isMovies;
+  vinylTableHeader.hidden = isMovies;
+  movieTableHeader.hidden = !isMovies;
+  replacementFilterField.hidden = isMovies;
+  shoppingViewToggle.hidden = isMovies || collectionViewMode === "gallery";
+  collectionTableView.classList.toggle("movie-catalog", isMovies);
+  if (isMovies) {
+    tableBody.closest(".table-wrapper").classList.remove("shopping-view");
+    shoppingViewToggle.setAttribute("aria-pressed", "false");
+    shoppingViewToggle.textContent = "Shopping view";
+  }
+  collectionHeading.textContent = isMovies
+    ? "My Movie Collection"
+    : "My Vinyl Collection";
+  addRecordSummary.textContent = isMovies ? "Add a movie" : "Add a record";
+  formHeading.textContent = isMovies ? "Add a Movie" : "Add a Record";
+  saveButton.textContent = isMovies ? "Save Movie" : "Save Record";
+  coverImageLabel.textContent = isMovies ? "Movie cover art" : "Album Art";
+  collectionSearch.placeholder = isMovies
+    ? "Search title, director, actors, genre, or format"
+    : "Search artist, album, track, or issue";
+
+  const sortLabels = isMovies
+    ? ["Director (A–Z)", "Title (A–Z)", "Release year (newest first)", "Release year (oldest first)"]
+    : ["Artist (A–Z)", "Album (A–Z)", "Pressing year (newest first)", "Pressing year (oldest first)"];
+  const sortOptions = [...collectionSort.options];
+  sortOptions[0].textContent = sortLabels[0];
+  sortOptions[1].textContent = sortLabels[1];
+  sortOptions[2].textContent = sortLabels[2];
+  sortOptions[3].textContent = sortLabels[3];
+
+  if (render) {
+    renderAlbums().catch((error) => {
+      console.error("Could not change catalog:", error);
+    });
+  }
+}
 
 try {
   const savedThemePreference = localStorage.getItem(themePreferenceKey);
@@ -94,8 +156,11 @@ function showUndoDeleteNotice(album) {
   }
 
   undoDeleteAlbum = album;
+  const isMovie = getRecordType(album) === "movie";
+  const title = isMovie ? album.title : album.album;
+  const creator = isMovie ? album.director : album.artist;
   undoDeleteMessage.textContent =
-    `Deleted "${album.album}" by ${album.artist}.`;
+    `Deleted "${title}"${creator ? ` by ${creator}` : ""}.`;
   undoDeleteNotice.hidden = false;
   undoDeleteButton.disabled = false;
   undoDeleteTimer = window.setTimeout(() => {
@@ -363,21 +428,36 @@ function updateOwnerFilter(albums) {
 
 
 function albumMatchesFilters(album, searchTerm, selectedGenre, selectedOwner) {
-  const searchableText = [
-    album.artist,
-    album.album,
-    album.genre,
-    album.owner,
-    album.storageLocation,
-    ...(album.tracks || []).flatMap((track) => [track.title, track.issue])
-  ]
+  const searchableFields = getRecordType(album) === "movie"
+    ? [
+      album.title,
+      album.director,
+      album.cinematographer,
+      album.actors,
+      album.format,
+      album.releaseYear,
+      album.genre,
+      album.owner,
+      album.storageLocation
+    ]
+    : [
+      album.artist,
+      album.album,
+      album.genre,
+      album.owner,
+      album.storageLocation,
+      ...(album.tracks || []).flatMap((track) => [track.title, track.issue])
+    ];
+  const searchableText = searchableFields
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
 
   const matchesSearch = searchableText.includes(searchTerm);
   const matchesReplacement =
-    replacementFilter.value === "all" || album.needsReplacement === true;
+    getRecordType(album) === "movie" ||
+    replacementFilter.value === "all" ||
+    album.needsReplacement === true;
   const matchesGenre =
     !selectedGenre ||
     (album.genre || "").trim().toLocaleLowerCase() === selectedGenre;
@@ -418,7 +498,9 @@ function compareAlbums(first, second, sortMode) {
     }
 
     if (sortMode === "album-asc") {
-      return (first.album || "").localeCompare(second.album || "", undefined, {
+      const firstTitle = getRecordType(first) === "movie" ? first.title : first.album;
+      const secondTitle = getRecordType(second) === "movie" ? second.title : second.album;
+      return (firstTitle || "").localeCompare(secondTitle || "", undefined, {
         sensitivity: "base",
         numeric: true
       });
@@ -439,8 +521,12 @@ function compareAlbums(first, second, sortMode) {
     }
 
     if (sortMode === "year-desc" || sortMode === "year-asc") {
-      const firstYear = Number(first.pressingYear) || 0;
-      const secondYear = Number(second.pressingYear) || 0;
+      const firstYear = Number(
+        getRecordType(first) === "movie" ? first.releaseYear : first.pressingYear
+      ) || 0;
+      const secondYear = Number(
+        getRecordType(second) === "movie" ? second.releaseYear : second.pressingYear
+      ) || 0;
 
       // Keep albums with no pressing year at the end.
       if (!firstYear && secondYear) return 1;
@@ -451,8 +537,10 @@ function compareAlbums(first, second, sortMode) {
         : firstYear - secondYear;
     }
 
-    return getArtistSortName(first.artist).localeCompare(
-    getArtistSortName(second.artist),
+    const firstCreator = getRecordType(first) === "movie" ? first.director : first.artist;
+    const secondCreator = getRecordType(second) === "movie" ? second.director : second.artist;
+    return getArtistSortName(firstCreator).localeCompare(
+    getArtistSortName(secondCreator),
     undefined,
     {
       sensitivity: "base",
@@ -472,6 +560,7 @@ function updateArtistLetterNav(albums, sortMode) {
   artistLetterNav.replaceChildren();
 
   if (
+    catalogMode === "movie" ||
     sortMode !== "artist-asc" ||
     albums.length === 0
   ) {
@@ -584,9 +673,12 @@ function renderAlbumGallery(albums, searchTerm) {
   }
 
   for (const album of albums) {
+    const isMovie = getRecordType(album) === "movie";
     const card = document.createElement("article");
     card.className = "album-gallery-card";
-    card.dataset.artistInitial = getArtistInitial(album.artist);
+    card.dataset.artistInitial = getArtistInitial(
+      isMovie ? album.director : album.artist
+    );
     card.setAttribute("role", "listitem");
 
     const albumImages = Array.isArray(album.images) ? album.images : [];
@@ -596,14 +688,12 @@ function renderAlbumGallery(albums, searchTerm) {
       const coverButton = document.createElement("button");
       coverButton.type = "button";
       coverButton.className = "album-gallery-cover-button";
-      coverButton.setAttribute(
-        "aria-label",
-        `View cover art for ${album.album || "album"}`
-      );
+      const recordTitle = isMovie ? album.title : album.album;
+      coverButton.setAttribute("aria-label", `View cover art for ${recordTitle || "record"}`);
 
       const coverImage = document.createElement("img");
       coverImage.src = coverData;
-      coverImage.alt = `Cover art for ${album.album || "album"}`;
+      coverImage.alt = `Cover art for ${recordTitle || "record"}`;
       coverImage.loading = "lazy";
       coverButton.appendChild(coverImage);
       coverButton.addEventListener("click", () => {
@@ -623,11 +713,15 @@ function renderAlbumGallery(albums, searchTerm) {
     content.className = "album-gallery-content";
 
     const title = document.createElement("h3");
-    title.textContent = album.album || "Untitled album";
+    title.textContent = isMovie
+      ? album.title || "Untitled movie"
+      : album.album || "Untitled album";
 
     const artist = document.createElement("p");
     artist.className = "album-gallery-artist";
-    artist.textContent = album.artist || "Unknown artist";
+    artist.textContent = isMovie
+      ? album.director || "Director not recorded"
+      : album.artist || "Unknown artist";
     content.append(title, artist);
 
     if (album.needsReplacement) {
@@ -637,12 +731,21 @@ function renderAlbumGallery(albums, searchTerm) {
       content.appendChild(replacementBadge);
     }
 
-    const metadata = [
-      ["Pressing year", album.pressingYear],
-      ["Genre", album.genre],
-      ["Condition", album.vinylCondition || album.condition],
-      ["Owner", album.owner]
-    ].filter(([, value]) => value);
+    const metadata = isMovie
+      ? [
+        ["Format", album.format],
+        ["Release year", album.releaseYear],
+        ["Cinematographer", album.cinematographer],
+        ["Actors", album.actors],
+        ["Genre", album.genre],
+        ["Owner", album.owner]
+      ].filter(([, value]) => value)
+      : [
+        ["Pressing year", album.pressingYear],
+        ["Genre", album.genre],
+        ["Condition", album.vinylCondition || album.condition],
+        ["Owner", album.owner]
+      ].filter(([, value]) => value);
 
     if (metadata.length > 0) {
       const metadataList = document.createElement("dl");
@@ -684,8 +787,12 @@ function renderAlbumGallery(albums, searchTerm) {
 }
 
 async function deleteAlbumFromCollection(album) {
+  const isMovie = getRecordType(album) === "movie";
+  const recordTitle = isMovie ? album.title : album.album;
+  const creator = isMovie ? album.director : album.artist;
   const confirmed = window.confirm(
-    `Delete "${album.album}" by ${album.artist}? You can undo this for 10 seconds.`
+    `Delete "${recordTitle}"${creator ? ` by ${creator}` : ""}? ` +
+    "You can undo this for 10 seconds."
   );
 
   if (!confirmed) {
@@ -710,8 +817,97 @@ async function deleteAlbumFromCollection(album) {
   }
 }
 
+function renderMovieTableRow(movie) {
+  const row = document.createElement("tr");
+  row.dataset.albumId = movie.id;
+
+  const titleCell = document.createElement("td");
+  const titleContent = document.createElement("div");
+  titleContent.className = "album-cell-content";
+  const movieImages = Array.isArray(movie.images) ? movie.images : [];
+  const coverData = movieImages[0]?.data;
+
+  if (coverData) {
+    const coverButton = document.createElement("button");
+    coverButton.type = "button";
+    coverButton.setAttribute(
+      "aria-label",
+      `View cover art for ${movie.title || "movie"}`
+    );
+    coverButton.style.padding = "0";
+    coverButton.style.border = "0";
+    coverButton.style.background = "transparent";
+
+    const coverImage = document.createElement("img");
+    coverImage.src = coverData;
+    coverImage.alt = `Cover art for ${movie.title || "movie"}`;
+    coverImage.width = 56;
+    coverImage.height = 56;
+    coverImage.loading = "lazy";
+    coverImage.style.objectFit = "cover";
+    coverButton.appendChild(coverImage);
+    coverButton.addEventListener("click", () => openAlbumImageViewer(movieImages));
+    titleContent.appendChild(coverButton);
+  }
+
+  const title = document.createElement("span");
+  title.textContent = movie.title || "—";
+  titleContent.appendChild(title);
+  titleCell.appendChild(titleContent);
+  row.appendChild(titleCell);
+
+  addCell(row, movie.format);
+  addCell(row, movie.director);
+  addCell(row, movie.cinematographer);
+  addCell(row, movie.actors);
+  addCell(row, movie.genre);
+  addCell(row, movie.storageLocation);
+  addCell(row, movie.releaseYear);
+
+  const hasPurchasePrice =
+    movie.purchasePrice !== "" &&
+    movie.purchasePrice !== null &&
+    movie.purchasePrice !== undefined;
+  addCell(
+    row,
+    hasPurchasePrice
+      ? new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: "USD"
+      }).format(Number(movie.purchasePrice))
+      : "No purchase price recorded"
+  );
+  addCell(row, movie.owner);
+
+  const updatedAt = Date.parse(movie.updatedAt);
+  addCell(
+    row,
+    Number.isFinite(updatedAt)
+      ? new Date(updatedAt).toLocaleString()
+      : "Not recorded"
+  );
+
+  const actionsCell = document.createElement("td");
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.textContent = "View / Edit";
+  editButton.addEventListener("click", () => loadAlbumForEditing(movie));
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.textContent = "Delete";
+  deleteButton.addEventListener("click", () => deleteAlbumFromCollection(movie));
+
+  actionsCell.append(editButton, " ", deleteButton);
+  row.appendChild(actionsCell);
+  tableBody.appendChild(row);
+}
+
 async function renderAlbums() {
-  const albums = await getAlbums();
+  const allRecords = await getAlbums();
+  const albums = allRecords.filter(
+    (record) => getRecordType(record) === catalogMode
+  );
   const searchTerm = collectionSearch.value.trim().toLowerCase();
 
   updateGenreFilter(albums);
@@ -724,11 +920,6 @@ async function renderAlbums() {
   );
 
 
-  const totalTracks = albums.reduce(
-    (count, album) => count + (album.tracks || []).length,
-    0
-  );
-
   const totalSpent = albums.reduce((total, album) => {
     const price = Number(album.purchasePrice);
     return Number.isFinite(price) && price >= 0 ? total + price : total;
@@ -739,12 +930,26 @@ async function renderAlbums() {
     currency: "USD"
   }).format(totalSpent);
 
-  collectionSummary.textContent =
-    `Showing ${matchingAlbums.length} of ${albums.length} albums · ` +
-    `${totalTracks} tracks total · Total recorded cost: ${formattedTotal}`;
-    const uniqueArtistCount = new Set(
+  if (catalogMode === "movie") {
+    collectionSummary.textContent =
+      `Showing ${matchingAlbums.length} of ${albums.length} movies · ` +
+      `Total recorded cost: ${formattedTotal}`;
+  } else {
+    const totalTracks = albums.reduce(
+      (count, album) => count + (album.tracks || []).length,
+      0
+    );
+    collectionSummary.textContent =
+      `Showing ${matchingAlbums.length} of ${albums.length} albums · ` +
+      `${totalTracks} tracks total · Total recorded cost: ${formattedTotal}`;
+  }
+
+  const uniqueArtistCount = new Set(
     albums
-      .map((album) => (album.artist || "").trim().toLocaleLowerCase())
+      .map((album) =>
+        ((catalogMode === "movie" ? album.director : album.artist) || "")
+          .trim().toLocaleLowerCase()
+      )
       .filter(Boolean)
   ).size;
 
@@ -779,10 +984,14 @@ async function renderAlbums() {
 
 
   document.querySelector("#collection-stats").textContent =
-    `${uniqueArtistCount} artists · ${uniqueGenreCount} genres entered · ` +
-    `${replacementCount} records need replacement · ` +
-    `${recentlyAddedCount} added in the last 30 days · ` +
-    `${recentlyEditedCount} edited in the last 30 days`;
+    catalogMode === "movie"
+      ? `${uniqueArtistCount} directors · ${uniqueGenreCount} genres entered · ` +
+        `${recentlyAddedCount} added in the last 30 days · ` +
+        `${recentlyEditedCount} edited in the last 30 days`
+      : `${uniqueArtistCount} artists · ${uniqueGenreCount} genres entered · ` +
+        `${replacementCount} records need replacement · ` +
+        `${recentlyAddedCount} added in the last 30 days · ` +
+        `${recentlyEditedCount} edited in the last 30 days`;
 
 
 
@@ -799,7 +1008,7 @@ async function renderAlbums() {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
 
-    cell.colSpan = 14;
+    cell.colSpan = catalogMode === "movie" ? 12 : 14;
     cell.textContent = searchTerm
       ? "No records match your search."
       : "Your collection is empty.";
@@ -810,6 +1019,11 @@ async function renderAlbums() {
   }
 
   for (const album of matchingAlbums) {
+    if (catalogMode === "movie") {
+      renderMovieTableRow(album);
+      continue;
+    }
+
     const row = document.createElement("tr");
     row.dataset.artistInitial = getArtistInitial(album.artist);
     row.dataset.albumId = album.id;
@@ -950,7 +1164,11 @@ if (coverData) {
 }
 
 function loadAlbumForEditing(album) {
+  const isMovie = getRecordType(album) === "movie";
+  setCatalogMode(isMovie ? "movie" : "vinyl");
   editingAlbumId = album.id;
+  vinylCatalogToggle.disabled = true;
+  movieCatalogToggle.disabled = true;
   albumImageInput.value = "";
   pendingAlbumImages = [];
   albumImagePreview.replaceChildren();
@@ -964,6 +1182,12 @@ function loadAlbumForEditing(album) {
   form.elements.storageLocation.value = album.storageLocation || "";
   form.elements.releaseDate.value = album.releaseDate || "";
   form.elements.pressingYear.value = album.pressingYear || "";
+  form.elements.movieTitle.value = album.title || "";
+  form.elements.format.value = album.format || "DVD";
+  form.elements.director.value = album.director || "";
+  form.elements.cinematographer.value = album.cinematographer || "";
+  form.elements.actors.value = album.actors || "";
+  form.elements.releaseYear.value = album.releaseYear || "";
   form.elements.purchasePrice.value = album.purchasePrice || "";
   form.elements.vinylCondition.value =
   album.vinylCondition || album.condition || "";
@@ -983,27 +1207,32 @@ function loadAlbumForEditing(album) {
 
   saveButton.textContent = "Save Changes";
   cancelEditButton.hidden = false;
-  formHeading.textContent = "View / Edit Record";
+  formHeading.textContent = isMovie ? "View / Edit Movie" : "View / Edit Record";
+  addRecordSummary.textContent = isMovie ? "Edit movie" : "Edit record";
 
   form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function resetFormForNewAlbum(keepPanelOpen = false) {
   editingAlbumId = null;
+  vinylCatalogToggle.disabled = false;
+  movieCatalogToggle.disabled = false;
 
   if (!keepPanelOpen) {
     addRecordPanel.open = false;
   }
 
   form.reset();
+  setCatalogMode(catalogMode, false);
   albumImageInput.value = "";
   pendingAlbumImages = [];
   editingAlbumImages = [];
   albumImagePreview.replaceChildren();
   trackList.replaceChildren(createTrackRow());
-  saveButton.textContent = "Save Record";
+  saveButton.textContent = catalogMode === "movie" ? "Save Movie" : "Save Record";
   cancelEditButton.hidden = true;
-  formHeading.textContent = "Add a Record";
+  formHeading.textContent =
+    catalogMode === "movie" ? "Add a Movie" : "Add a Record";
 }
 
 addRecordPanel.addEventListener("toggle", () => {
@@ -1013,7 +1242,9 @@ addRecordPanel.addEventListener("toggle", () => {
 });
 
 addTrackButton.addEventListener("click", () => {
-  trackList.appendChild(createTrackRow());
+  const newTrackRow = createTrackRow();
+  trackList.appendChild(newTrackRow);
+  newTrackRow.querySelector('[name="title"]').focus();
 });
 
 cancelEditButton.addEventListener("click", () => {
@@ -1222,53 +1453,74 @@ albumImageInput.addEventListener("change", async () => {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const trackRows = [...trackList.querySelectorAll(".track-row")];
+  if (catalogMode === "vinyl") {
+    const trackRows = [...trackList.querySelectorAll(".track-row")];
 
-  for (const row of trackRows) {
-    const sideInput = row.querySelector('[name="side"]');
-    const numberInput = row.querySelector('[name="trackNumber"]');
+    for (const row of trackRows) {
+      const sideInput = row.querySelector('[name="side"]');
+      const numberInput = row.querySelector('[name="trackNumber"]');
 
-    const side = sideInput.value.trim().toUpperCase();
-    const trackNumber = numberInput.value.trim();
+      const side = sideInput.value.trim().toUpperCase();
+      const trackNumber = numberInput.value.trim();
 
-    if (!["A", "B", "C", "D"].includes(side)) {
-      alert("Track sides must be A, B, C, or D.");
-      sideInput.focus();
-      return;
-    }
+      if (!["A", "B", "C", "D"].includes(side)) {
+        alert("Track sides must be A, B, C, or D.");
+        sideInput.focus();
+        return;
+      }
 
-    if (
-      trackNumber !== "" &&
-      (!/^\d+$/.test(trackNumber) || Number(trackNumber) < 1)
-    ) {
-      alert("Track numbers must be positive whole numbers, or left blank.");
-      numberInput.focus();
-      return;
+      if (
+        trackNumber !== "" &&
+        (!/^\d+$/.test(trackNumber) || Number(trackNumber) < 1)
+      ) {
+        alert("Track numbers must be positive whole numbers, or left blank.");
+        numberInput.focus();
+        return;
+      }
     }
   }
 
   const formData = new FormData(form);
 
-  const album = {
-    id: editingAlbumId || crypto.randomUUID(),
-    artist: toTitleCase(formData.get("artist").trim()),
-    album: toTitleCase(formData.get("album").trim()),
-    genre: formData.get("genre").trim(),
-    owner: (formData.get("owner") || "").trim(),
-    storageLocation: formData.get("storageLocation").trim(),
-    releaseDate: formData.get("releaseDate"),
-    pressingYear: formData.get("pressingYear"),
-    purchasePrice: formData.get("purchasePrice"),
-    condition: formData.get("vinylCondition") || "",
-    vinylCondition: formData.get("vinylCondition") || "",
-    sleeveCondition: formData.get("sleeveCondition") || "",
-    needsReplacement: form.elements.needsReplacement.checked,
-    images: [...editingAlbumImages, ...pendingAlbumImages],
-    tracks: getTrackData()
-  };
+  const record = catalogMode === "movie"
+    ? {
+      id: editingAlbumId || crypto.randomUUID(),
+      mediaType: "movie",
+      title: toTitleCase(formData.get("movieTitle").trim()),
+      format: formData.get("format"),
+      director: toTitleCase((formData.get("director") || "").trim()),
+      cinematographer: toTitleCase(
+        (formData.get("cinematographer") || "").trim()
+      ),
+      actors: (formData.get("actors") || "").trim(),
+      releaseYear: formData.get("releaseYear"),
+      genre: formData.get("genre").trim(),
+      owner: (formData.get("owner") || "").trim(),
+      storageLocation: formData.get("storageLocation").trim(),
+      purchasePrice: formData.get("purchasePrice"),
+      images: [...editingAlbumImages, ...pendingAlbumImages]
+    }
+    : {
+      id: editingAlbumId || crypto.randomUUID(),
+      mediaType: "vinyl",
+      artist: toTitleCase(formData.get("artist").trim()),
+      album: toTitleCase(formData.get("album").trim()),
+      genre: formData.get("genre").trim(),
+      owner: (formData.get("owner") || "").trim(),
+      storageLocation: formData.get("storageLocation").trim(),
+      releaseDate: formData.get("releaseDate"),
+      pressingYear: formData.get("pressingYear"),
+      purchasePrice: formData.get("purchasePrice"),
+      condition: formData.get("vinylCondition") || "",
+      vinylCondition: formData.get("vinylCondition") || "",
+      sleeveCondition: formData.get("sleeveCondition") || "",
+      needsReplacement: form.elements.needsReplacement.checked,
+      images: [...editingAlbumImages, ...pendingAlbumImages],
+      tracks: getTrackData()
+    };
 
   try {
-    await saveAlbum(album);
+    await saveAlbum(record);
     resetFormForNewAlbum();
     await renderAlbums();
   } catch (error) {
@@ -1314,7 +1566,8 @@ function setCollectionView(mode) {
   collectionViewContent.classList.toggle("gallery-mode", isGalleryView);
   collectionTableView.hidden = isGalleryView;
   collectionGallery.hidden = !isGalleryView;
-  shoppingViewToggle.hidden = isGalleryView;
+  shoppingViewToggle.hidden =
+    isGalleryView || catalogMode === "movie";
   tableViewToggle.setAttribute("aria-pressed", String(!isGalleryView));
   galleryViewToggle.setAttribute("aria-pressed", String(isGalleryView));
 
@@ -1325,6 +1578,16 @@ function setCollectionView(mode) {
 
 tableViewToggle.addEventListener("click", () => setCollectionView("table"));
 galleryViewToggle.addEventListener("click", () => setCollectionView("gallery"));
+vinylCatalogToggle.addEventListener("click", () => {
+  if (editingAlbumId === null) {
+    setCatalogMode("vinyl");
+  }
+});
+movieCatalogToggle.addEventListener("click", () => {
+  if (editingAlbumId === null) {
+    setCatalogMode("movie");
+  }
+});
 
 shoppingViewToggle.addEventListener("click", () => {
   const tableWrapper = tableBody.closest(".table-wrapper");
@@ -1339,6 +1602,7 @@ shoppingViewToggle.addEventListener("click", () => {
 
 trackList.appendChild(createTrackRow());
 
+setCatalogMode("vinyl", false);
 renderAlbums().catch((error) => {
   console.error("Could not load records:", error);
 });
