@@ -422,6 +422,15 @@ a:focus-visible {
 
 .track-row button {
   grid-column: 1 / -1;
+  justify-self: end;
+  color: var(--text);
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+}
+
+.track-row button:hover {
+  background: var(--border);
+  border-color: var(--border-strong);
 }
 
 #collection-summary {

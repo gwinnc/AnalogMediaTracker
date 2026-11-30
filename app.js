@@ -14,6 +14,7 @@ const collectionSummary = document.querySelector("#collection-summary");
 const shoppingViewToggle = document.querySelector("#shopping-view-toggle");
 const tableViewToggle = document.querySelector("#table-view-toggle");
 const galleryViewToggle = document.querySelector("#gallery-view-toggle");
+const artistInput = document.querySelector("#artist");
 const collectionTableView = document.querySelector("#collection-table-view");
 const collectionGallery = document.querySelector("#collection-gallery");
 const collectionViewContent = document.querySelector(".collection-view-content");
@@ -35,6 +36,7 @@ const themeModeStatus = document.querySelector("#theme-mode-status");
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
 const themePreferenceKey = "analog-media-tracker-theme";
+const collectionViewPreferenceKey = "analog-media-tracker-view";
 const undoDeleteNotice = document.querySelector("#undo-delete-notice");
 const undoDeleteMessage = document.querySelector("#undo-delete-message");
 const undoDeleteButton = document.querySelector("#undo-delete-button");
@@ -44,6 +46,15 @@ let undoDeleteAlbum = null;
 let undoDeleteTimer = null;
 let collectionViewMode = "table";
 let catalogMode = "vinyl";
+
+try {
+  const savedCollectionView = localStorage.getItem(collectionViewPreferenceKey);
+  if (savedCollectionView === "table" || savedCollectionView === "gallery") {
+    collectionViewMode = savedCollectionView;
+  }
+} catch (error) {
+  console.error("Could not read the saved collection view:", error);
+}
 
 function getRecordType(record) {
   return record.mediaType === "movie" ? "movie" : "vinyl";
@@ -1238,6 +1249,9 @@ function resetFormForNewAlbum(keepPanelOpen = false) {
 addRecordPanel.addEventListener("toggle", () => {
   if (addRecordPanel.open && editingAlbumId === null) {
     resetFormForNewAlbum(true);
+    if (catalogMode === "vinyl") {
+      artistInput.focus();
+    }
   }
 });
 
@@ -1559,7 +1573,7 @@ ownerFilter.addEventListener("change", () => {
   });
 });
 
-function setCollectionView(mode) {
+function setCollectionView(mode, persist = true, shouldRender = true) {
   collectionViewMode = mode;
   const isGalleryView = mode === "gallery";
 
@@ -1571,9 +1585,19 @@ function setCollectionView(mode) {
   tableViewToggle.setAttribute("aria-pressed", String(!isGalleryView));
   galleryViewToggle.setAttribute("aria-pressed", String(isGalleryView));
 
-  renderAlbums().catch((error) => {
-    console.error("Could not change collection view:", error);
-  });
+  if (persist) {
+    try {
+      localStorage.setItem(collectionViewPreferenceKey, mode);
+    } catch (error) {
+      console.error("Could not save the collection view:", error);
+    }
+  }
+
+  if (shouldRender) {
+    renderAlbums().catch((error) => {
+      console.error("Could not change collection view:", error);
+    });
+  }
 }
 
 tableViewToggle.addEventListener("click", () => setCollectionView("table"));
@@ -1603,6 +1627,7 @@ shoppingViewToggle.addEventListener("click", () => {
 trackList.appendChild(createTrackRow());
 
 setCatalogMode("vinyl", false);
+setCollectionView(collectionViewMode, false, false);
 renderAlbums().catch((error) => {
   console.error("Could not load records:", error);
 });
