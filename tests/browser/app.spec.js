@@ -218,6 +218,22 @@ test("shares the filtered inventory for printing in an iPhone standalone app", a
   expect(sharedInventory.text).not.toContain("Filtered Album");
 });
 
+test("provides a valid Apple Home Screen icon", async ({ page }) => {
+  await page.goto("/");
+  const iconPath = await page
+    .locator('link[rel="apple-touch-icon"]')
+    .getAttribute("href");
+
+  expect(iconPath).toBe("icons/apple-touch-icon.png");
+  const dimensions = await page.evaluate(async (src) => {
+    const response = await fetch(src);
+    const image = await createImageBitmap(await response.blob());
+    return { width: image.width, height: image.height };
+  }, iconPath);
+
+  expect(dimensions).toEqual({ width: 180, height: 180 });
+});
+
 test("offline reload works and app updates wait for the user", async ({ page, context }) => {
   await page.goto("/");
   await page.evaluate(async () => {

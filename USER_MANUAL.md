@@ -57,6 +57,10 @@ Adding an icon creates a shortcut to the website; it does not sync your collecti
 4. If offered, turn on **Open as Web App**, then tap **Add**.
 5. Open Analog Media Tracker from the new Home Screen icon.
 
+The iPhone Home Screen icon uses a dedicated Apple icon. If you already added
+the app before an icon update, remove the old Home Screen shortcut and add it
+again to refresh its icon.
+
 ### Android phone or tablet
 
 1. Open the app in **Chrome**.

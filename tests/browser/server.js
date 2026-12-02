@@ -9,6 +9,7 @@ const contentTypes = {
   ".ico": "image/x-icon",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
   ".svg": "image/svg+xml"
 };
 let serviceWorkerRevision = 0;
@@ -36,7 +37,7 @@ const server = http.createServer((request, response) => {
     return;
   }
 
-  fs.readFile(filePath, "utf8", (error, contents) => {
+  fs.readFile(filePath, (error, contents) => {
     if (error) {
       response.writeHead(error.code === "ENOENT" ? 404 : 500);
       response.end("Not found");
@@ -45,7 +46,7 @@ const server = http.createServer((request, response) => {
 
     let responseBody = contents;
     if (requestUrl.pathname.endsWith("/service-worker.js")) {
-      responseBody = contents.replace(
+      responseBody = contents.toString("utf8").replace(
         /const CACHE_NAME = "[^"]+";/,
         `const CACHE_NAME = "analog-media-tracker-e2e-${serviceWorkerRevision}";`
       );

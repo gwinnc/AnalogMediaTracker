@@ -1,4 +1,4 @@
-const CACHE_NAME = "analog-media-tracker-v31";
+const CACHE_NAME = "analog-media-tracker-v32";
 
 const APP_FILES = [
   "./",
@@ -10,6 +10,7 @@ const APP_FILES = [
   "./app.js",
   "./backup.js",
   "./manifest.json",
+  "./icons/apple-touch-icon.png",
   "./icons/record-icon.svg"
 
 ];
