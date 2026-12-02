@@ -76,9 +76,16 @@ function isValidAlbum(album) {
       "genre",
       "owner",
       "storageLocation",
+      "notes",
+      "loanedTo",
+      "loanDate",
+      "loanDueDate",
       "createdAt",
       "updatedAt"
     ]) &&
+    (album.loanedOut === undefined || typeof album.loanedOut === "boolean") &&
+    (album.loanedOut !== true ||
+      (typeof album.loanedTo === "string" && album.loanedTo.trim() !== "")) &&
     (album.needsReplacement === undefined ||
       typeof album.needsReplacement === "boolean") &&
     isValidPurchasePrice(album.purchasePrice) &&
@@ -164,6 +171,11 @@ function albumSignature(album) {
       genre: normalizedText(album.genre),
       owner: normalizedText(album.owner),
       storageLocation: normalizedText(album.storageLocation),
+      notes: normalizedText(album.notes),
+      loanedOut: album.loanedOut === true,
+      loanedTo: normalizedText(album.loanedTo),
+      loanDate: album.loanDate || "",
+      loanDueDate: album.loanDueDate || "",
       purchasePrice: normalizedPrice(album.purchasePrice),
       images: (album.images || []).map((image) => ({
         name: image.name,
@@ -198,6 +210,11 @@ function albumSignature(album) {
     genre: normalizedText(album.genre),
     owner: normalizedText(album.owner),
     storageLocation: normalizedText(album.storageLocation),
+    notes: normalizedText(album.notes),
+    loanedOut: album.loanedOut === true,
+    loanedTo: normalizedText(album.loanedTo),
+    loanDate: album.loanDate || "",
+    loanDueDate: album.loanDueDate || "",
     purchasePrice: normalizedPrice(album.purchasePrice),
     tracks,
     images: (album.images || []).map((image) => ({
@@ -205,6 +222,40 @@ function albumSignature(album) {
       type: image.type,
       data: image.data
     }))
+  });
+}
+
+function isValidWishlistItem(item) {
+  return (
+    !!item &&
+    typeof item === "object" &&
+    !Array.isArray(item) &&
+    typeof item.id === "string" &&
+    item.id.trim() !== "" &&
+    typeof item.title === "string" &&
+    item.title.trim() !== "" &&
+    ["vinyl", "movie"].includes(item.mediaType) &&
+    hasOptionalStringFields(item, [
+      "creator",
+      "format",
+      "notes",
+      "createdAt",
+      "updatedAt"
+    ]) &&
+    ["Low", "Normal", "High"].includes(item.priority) &&
+    isValidPurchasePrice(item.targetPrice)
+  );
+}
+
+function wishlistSignature(item) {
+  return JSON.stringify({
+    mediaType: item.mediaType,
+    title: normalizedText(item.title),
+    creator: normalizedText(item.creator),
+    format: normalizedText(item.format),
+    targetPrice: normalizedPrice(item.targetPrice),
+    priority: item.priority,
+    notes: normalizedText(item.notes)
   });
 }
 
@@ -221,7 +272,11 @@ function timestampValue(record) {
     : null;
 }
 
-function createBackupRestorePlan(backupAlbums, existingAlbums) {
+function createBackupRestorePlan(
+  backupAlbums,
+  existingAlbums,
+  getSignature = albumSignature
+) {
   if (!hasUniqueAlbumIds(backupAlbums)) {
     throw new Error("The backup contains duplicate record IDs.");
   }
@@ -239,13 +294,13 @@ function createBackupRestorePlan(backupAlbums, existingAlbums) {
   let skippedTimestampConflictCount = 0;
 
   function addSignature(album) {
-    const signature = albumSignature(album);
+    const signature = getSignature(album);
     signatureCounts.set(signature, (signatureCounts.get(signature) || 0) + 1);
     return signature;
   }
 
   function removeSignature(album) {
-    const signature = albumSignature(album);
+    const signature = getSignature(album);
     const count = signatureCounts.get(signature);
     if (count === 1) {
       signatureCounts.delete(signature);
@@ -273,7 +328,7 @@ function createBackupRestorePlan(backupAlbums, existingAlbums) {
       const existingAlbum = knownAlbums[existingIndex];
 
       if (
-        albumSignature(existingAlbum) === albumSignature(album)
+        getSignature(existingAlbum) === getSignature(album)
       ) {
         skippedCount += 1;
         continue;
@@ -306,7 +361,7 @@ function createBackupRestorePlan(backupAlbums, existingAlbums) {
       continue;
     }
 
-    const signature = albumSignature(album);
+    const signature = getSignature(album);
 
     if (signatureCounts.has(signature)) {
       skippedCount += 1;
@@ -328,4 +383,12 @@ function createBackupRestorePlan(backupAlbums, existingAlbums) {
     skippedNewerCount,
     skippedTimestampConflictCount
   };
+}
+
+function createWishlistRestorePlan(backupItems, existingItems) {
+  return createBackupRestorePlan(
+    backupItems,
+    existingItems,
+    wishlistSignature
+  );
 }

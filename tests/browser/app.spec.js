@@ -172,6 +172,183 @@ test("exports movie records with movie-specific CSV fields", async ({ page }) =>
   expect(csv).toContain('"Test Director"');
 });
 
+test("adds wishlist entries and promotes an acquired vinyl record", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page.locator("#wishlist-toggle").click();
+  await page.locator("#wishlist-form-panel > summary").click();
+  await expect(page.locator("#wishlist-title")).toBeFocused();
+  await page.locator("#wishlist-title").fill("Blue Album");
+  await page.locator("#wishlist-creator").fill("Joni Mitchell");
+  await page.locator("#wishlist-format").fill("First pressing");
+  await page.locator("#wishlist-target-price").fill("25");
+  await page.locator("#wishlist-priority").selectOption("High");
+  await page.locator("#wishlist-notes").fill("Mono pressing");
+  await page.locator("#save-wishlist-item").click();
+
+  let wishlistRow = page.locator("#wishlist-table-body tr[data-wishlist-id]");
+  await expect(wishlistRow).toContainText("Blue Album");
+  await expect(wishlistRow).toContainText("$25.00");
+  await page.locator("#wishlist-search").fill("Joni Mitchell");
+  await expect(wishlistRow).toHaveCount(1);
+
+  await wishlistRow.getByRole("button", { name: "Edit" }).click();
+  await page.locator("#wishlist-notes").fill("Keep an eye out");
+  await page.locator("#save-wishlist-item").click();
+  wishlistRow = page.locator("#wishlist-table-body tr[data-wishlist-id]");
+  await expect(wishlistRow).toContainText("Keep an eye out");
+
+  await wishlistRow.getByRole("button", { name: "Add to Collection" }).click();
+  await expect(page.locator("#album")).toHaveValue("Blue Album");
+  await expect(page.locator("#artist")).toHaveValue("Joni Mitchell");
+  await expect(page.locator("#purchase-price")).toHaveValue("");
+  await expect(page.locator("#record-notes")).toHaveValue(
+    "Wishlist format or edition: First pressing\n\nKeep an eye out"
+  );
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#save-album-button").click();
+  await expect(
+    page.locator("#collection-table-body tr[data-album-id]")
+  ).toContainText("Blue Album");
+  await expect(
+    page.locator("#collection-table-body tr[data-album-id]")
+  ).toContainText("Notes: Wishlist format or edition: First pressing Keep an eye out");
+  await page.locator("#collection-search").fill("Keep an eye out");
+  await expect(
+    page.locator("#collection-table-body tr[data-album-id]")
+  ).toHaveCount(1);
+  await page.locator("#collection-search").fill("");
+
+  await page.locator("#wishlist-toggle").click();
+  await expect(page.locator("#wishlist-summary")).toContainText("0 of 0");
+  await expect(page.locator("#wishlist-table-body")).toContainText(
+    "Your wishlist is empty"
+  );
+});
+
+test("can keep a wishlist entry after adding it to the collection", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page.locator("#wishlist-toggle").click();
+  await page.locator("#wishlist-form-panel > summary").click();
+  await expect(page.locator("#wishlist-title")).toBeFocused();
+  await page.locator("#wishlist-title").fill("Keep This Wishlist Item");
+  await page.locator("#wishlist-creator").fill("Wishlist Artist");
+  await page.locator("#save-wishlist-item").click();
+
+  const wishlistRow = page.locator("#wishlist-table-body tr[data-wishlist-id]");
+  await wishlistRow.getByRole("button", { name: "Add to Collection" }).click();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.locator("#save-album-button").click();
+  await expect(
+    page.locator("#collection-table-body tr[data-album-id]")
+  ).toContainText("Keep This Wishlist Item");
+  await expect(wishlistRow).toContainText("Keep This Wishlist Item");
+});
+
+test("wishlist pagination shows 50 entries before loading more", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const items = Array.from({ length: 51 }, (_, index) => ({
+      id: `wishlist-${index}`,
+      title: `Wishlist item ${index}`,
+      mediaType: "vinyl",
+      creator: "",
+      format: "",
+      targetPrice: "",
+      priority: "Normal",
+      notes: ""
+    }));
+    await window.saveBackupData([], items);
+  });
+
+  await page.locator("#wishlist-toggle").click();
+  await expect(
+    page.locator("#wishlist-table-body tr[data-wishlist-id]")
+  ).toHaveCount(50);
+  await expect(page.locator("#wishlist-summary")).toContainText("50 of 51");
+  await page.locator("#wishlist-load-more").click();
+  await expect(
+    page.locator("#wishlist-table-body tr[data-wishlist-id]")
+  ).toHaveCount(51);
+});
+
+test("backup restores wishlist items without dropping older backup compatibility", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page.locator("#wishlist-toggle").click();
+  await page.locator("#wishlist-form-panel > summary").click();
+  await expect(page.locator("#wishlist-title")).toBeFocused();
+  await page.locator("#wishlist-title").fill("Restore Wishlist Album");
+  await page.locator("#wishlist-creator").fill("Restore Artist");
+  await page.locator("#save-wishlist-item").click();
+
+  await page.locator("#vinyl-catalog-toggle").click();
+  await page.locator(".backup-help-panel > summary").click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#export-backup-button").click()
+  ]);
+  const backup = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+  expect(backup.wishlist).toHaveLength(1);
+
+  await page.locator("#wishlist-toggle").click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .locator("#wishlist-table-body tr[data-wishlist-id]")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(page.locator("#wishlist-table-body")).toContainText(
+    "Your wishlist is empty"
+  );
+
+  await page.locator("#vinyl-catalog-toggle").click();
+  await uploadRestoreFile(page, backup);
+  await expect(page.locator("#restore-preview-wishlist")).toContainText("add 1");
+  await confirmRestore(page);
+  await page.locator("#wishlist-toggle").click();
+  await expect(
+    page.locator("#wishlist-table-body tr[data-wishlist-id]")
+  ).toContainText("Restore Wishlist Album");
+});
+
+test("tracks loans, filters them, and marks a record returned", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page.locator("#add-record-summary").click();
+  await expect(page.locator("#artist")).toBeFocused();
+  await page.locator("#artist").fill("Loan Artist");
+  await page.locator("#album").fill("Loan Album");
+  await page.locator("#loan-details > summary").click();
+  await page.locator("#loaned-out").check();
+  await expect(page.locator("#loaned-to")).toBeVisible();
+  await page.locator("#loaned-to").fill("Sam");
+  await page.locator("#loan-date").fill("2026-12-01");
+  await page.locator("#loan-due-date").fill("2026-12-15");
+  await page.locator("#save-album-button").click();
+
+  const row = page.locator("#collection-table-body tr[data-album-id]");
+  await expect(row).toContainText("On loan");
+  await expect(row.locator(".loan-badge")).toHaveAttribute(
+    "title",
+    "On loan to Sam"
+  );
+  await page.locator("#loan-filter").selectOption("loaned");
+  await expect(row).toHaveCount(1);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await row.getByRole("button", { name: "Mark returned" }).click();
+  await expect(
+    page.locator("#collection-table-body tr[data-album-id]")
+  ).toHaveCount(0);
+});
+
 test("shares the filtered inventory for printing in an iPhone standalone app", async ({
   page
 }) => {

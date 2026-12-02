@@ -10,7 +10,9 @@ const collectionSort = document.querySelector("#collection-sort");
 const replacementFilter = document.querySelector("#replacement-filter");
 const genreFilter = document.querySelector("#genre-filter");
 const ownerFilter = document.querySelector("#owner-filter");
+const loanFilter = document.querySelector("#loan-filter");
 const collectionSummary = document.querySelector("#collection-summary");
+const collectionSection = document.querySelector("#collection-section");
 const collectionDashboardContent = document.querySelector(
   "#collection-dashboard-content"
 );
@@ -35,6 +37,28 @@ const addRecordSummary = document.querySelector("#add-record-summary");
 const collectionHeading = document.querySelector("#collection-heading");
 const vinylCatalogToggle = document.querySelector("#vinyl-catalog-toggle");
 const movieCatalogToggle = document.querySelector("#movie-catalog-toggle");
+const wishlistToggle = document.querySelector("#wishlist-toggle");
+const wishlistSection = document.querySelector("#wishlist-section");
+const wishlistSummary = document.querySelector("#wishlist-summary");
+const wishlistError = document.querySelector("#wishlist-error");
+const wishlistSearch = document.querySelector("#wishlist-search");
+const wishlistMediaFilter = document.querySelector("#wishlist-media-filter");
+const wishlistSort = document.querySelector("#wishlist-sort");
+const wishlistTableBody = document.querySelector("#wishlist-table-body");
+const wishlistLoadMoreButton = document.querySelector("#wishlist-load-more");
+const wishlistFormPanel = document.querySelector("#wishlist-form-panel");
+const wishlistFormSummary = document.querySelector("#wishlist-form-summary");
+const wishlistForm = document.querySelector("#wishlist-form");
+const saveWishlistItemButton = document.querySelector("#save-wishlist-item");
+const cancelWishlistEditButton = document.querySelector("#cancel-wishlist-edit");
+const wishlistConversionNote = document.querySelector(
+  "#wishlist-conversion-note"
+);
+const recordNotesDetails = document.querySelector("#record-notes-details");
+const loanDetails = document.querySelector("#loan-details");
+const loanedOutInput = document.querySelector("#loaned-out");
+const loanFields = document.querySelector("#loan-fields");
+const loanedToInput = document.querySelector("#loaned-to");
 const vinylFields = document.querySelector("#vinyl-fields");
 const movieFields = document.querySelector("#movie-fields");
 const vinylTableHeader = document.querySelector("#vinyl-table-header");
@@ -69,6 +93,11 @@ let undoDeleteAlbum = null;
 let undoDeleteTimer = null;
 let collectionViewMode = "table";
 let catalogMode = "vinyl";
+let activeSection = "collection";
+let editingWishlistItemId = null;
+let promotingWishlistItemId = null;
+let wishlistVisibleCount = 50;
+const wishlistPageSize = 50;
 
 try {
   const savedCollectionView = localStorage.getItem(collectionViewPreferenceKey);
@@ -223,10 +252,15 @@ function renderCollectionDashboard(records) {
 
 function setCatalogMode(mode, render = true) {
   catalogMode = mode;
+  activeSection = "collection";
+  collectionSection.hidden = false;
+  addRecordPanel.hidden = false;
+  wishlistSection.hidden = true;
   const isMovies = mode === "movie";
 
   vinylCatalogToggle.setAttribute("aria-pressed", String(!isMovies));
   movieCatalogToggle.setAttribute("aria-pressed", String(isMovies));
+  wishlistToggle.setAttribute("aria-pressed", "false");
   vinylFields.hidden = isMovies;
   vinylFields.disabled = isMovies;
   movieFields.hidden = !isMovies;
@@ -266,6 +300,23 @@ function setCatalogMode(mode, render = true) {
       console.error("Could not change catalog:", error);
     });
   }
+}
+
+function showWishlist() {
+  if (editingAlbumId !== null || promotingWishlistItemId !== null) {
+    return;
+  }
+
+  activeSection = "wishlist";
+  collectionSection.hidden = true;
+  addRecordPanel.hidden = true;
+  wishlistSection.hidden = false;
+  vinylCatalogToggle.setAttribute("aria-pressed", "false");
+  movieCatalogToggle.setAttribute("aria-pressed", "false");
+  wishlistToggle.setAttribute("aria-pressed", "true");
+  renderWishlist().catch((error) => {
+    console.error("Could not load the wishlist:", error);
+  });
 }
 
 try {
@@ -664,7 +715,9 @@ function albumMatchesFilters(album, searchTerm, selectedGenre, selectedOwner) {
       album.releaseYear,
       album.genre,
       album.owner,
-      album.storageLocation
+      album.storageLocation,
+      album.notes,
+      album.loanedTo
     ]
     : [
       album.artist,
@@ -672,6 +725,8 @@ function albumMatchesFilters(album, searchTerm, selectedGenre, selectedOwner) {
       album.genre,
       album.owner,
       album.storageLocation,
+      album.notes,
+      album.loanedTo,
       ...(album.tracks || []).flatMap((track) => [track.title, track.issue])
     ];
   const searchableText = searchableFields
@@ -690,8 +745,19 @@ function albumMatchesFilters(album, searchTerm, selectedGenre, selectedOwner) {
   const matchesOwner =
     !selectedOwner ||
     (album.owner || "").trim().toLocaleLowerCase() === selectedOwner;
+  const matchesLoan =
+    loanFilter.value === "all" ||
+    (loanFilter.value === "loaned"
+      ? album.loanedOut === true
+      : album.loanedOut !== true);
 
-  return matchesSearch && matchesReplacement && matchesGenre && matchesOwner;
+  return (
+    matchesSearch &&
+    matchesReplacement &&
+    matchesGenre &&
+    matchesOwner &&
+    matchesLoan
+  );
 }
 
 function getArtistSortName(artist) {
@@ -950,6 +1016,8 @@ function renderAlbumGallery(albums, searchTerm) {
       : album.artist || "Unknown artist";
     content.append(title, artist);
 
+    appendLoanBadge(content, album);
+
     if (album.needsReplacement) {
       const replacementBadge = document.createElement("span");
       replacementBadge.className = "album-gallery-badge";
@@ -988,6 +1056,8 @@ function renderAlbumGallery(albums, searchTerm) {
       content.appendChild(metadataList);
     }
 
+    appendRecordNote(content, album);
+
     const actions = document.createElement("div");
     actions.className = "album-gallery-actions";
 
@@ -1005,11 +1075,62 @@ function renderAlbumGallery(albums, searchTerm) {
       deleteAlbumFromCollection(album);
     });
 
-    actions.append(editButton, deleteButton);
+    const returnButton = createReturnButton(album);
+    actions.append(editButton);
+    if (returnButton) actions.appendChild(returnButton);
+    actions.appendChild(deleteButton);
     content.appendChild(actions);
     card.appendChild(content);
     collectionGallery.appendChild(card);
   }
+}
+
+function appendLoanBadge(container, record) {
+  if (!record.loanedOut) return;
+
+  const badge = document.createElement("span");
+  badge.className = "loan-badge";
+  badge.textContent = "On loan";
+  badge.title = `On loan to ${record.loanedTo}`;
+  container.appendChild(badge);
+}
+
+function appendRecordNote(container, record) {
+  if (!record.notes) return;
+
+  const note = document.createElement("span");
+  note.className = "record-note-preview";
+  note.textContent = `Notes: ${record.notes}`;
+  container.appendChild(note);
+}
+
+function createReturnButton(record) {
+  if (!record.loanedOut) return null;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Mark returned";
+  button.addEventListener("click", async () => {
+    const confirmed = window.confirm(
+      `Mark "${record.title || record.album}" as returned?`
+    );
+    if (!confirmed) return;
+
+    try {
+      await saveAlbum({
+        ...record,
+        loanedOut: false,
+        loanedTo: "",
+        loanDate: "",
+        loanDueDate: ""
+      });
+      await renderAlbums();
+    } catch (error) {
+      console.error("Could not mark the record as returned:", error);
+      alert("The record could not be marked as returned. Please try again.");
+    }
+  });
+  return button;
 }
 
 async function deleteAlbumFromCollection(album) {
@@ -1044,6 +1165,239 @@ async function deleteAlbumFromCollection(album) {
   } catch (error) {
     console.error("Could not refresh the collection after deletion:", error);
     alert("The record was deleted, but the collection could not be refreshed.");
+  }
+}
+
+function formatWishlistPrice(price) {
+  if (price === "" || price === null || price === undefined) {
+    return "—";
+  }
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: "USD"
+  }).format(Number(price));
+}
+
+async function renderWishlist() {
+  let wishlistItems;
+  try {
+    wishlistItems = await getWishlistItems();
+    wishlistError.hidden = true;
+  } catch (error) {
+    wishlistError.textContent =
+      "The wishlist could not be read from browser storage. Your items have not been deleted.";
+    wishlistError.hidden = false;
+    throw error;
+  }
+
+  const searchTerm = wishlistSearch.value.trim().toLocaleLowerCase();
+  const mediaFilter = wishlistMediaFilter.value;
+  const matchingItems = wishlistItems.filter((item) => {
+    const searchableText = [
+      item.title,
+      item.creator,
+      item.format,
+      item.priority,
+      item.notes
+    ].join(" ").toLocaleLowerCase();
+    return (
+      (!searchTerm || searchableText.includes(searchTerm)) &&
+      (!mediaFilter || item.mediaType === mediaFilter)
+    );
+  });
+
+  matchingItems.sort((first, second) => {
+    if (wishlistSort.value === "title-asc") {
+      return first.title.localeCompare(second.title, undefined, {
+        sensitivity: "base",
+        numeric: true
+      });
+    }
+
+    if (wishlistSort.value === "priority-desc") {
+      const priority = { High: 3, Normal: 2, Low: 1 };
+      return (
+        priority[second.priority] - priority[first.priority] ||
+        first.title.localeCompare(second.title, undefined, {
+          sensitivity: "base"
+        })
+      );
+    }
+
+    const firstAdded = Date.parse(first.createdAt);
+    const secondAdded = Date.parse(second.createdAt);
+    return (
+      (Number.isFinite(secondAdded) ? secondAdded : 0) -
+      (Number.isFinite(firstAdded) ? firstAdded : 0)
+    );
+  });
+
+  const visibleItems = matchingItems.slice(0, wishlistVisibleCount);
+  wishlistSummary.textContent =
+    `Showing ${visibleItems.length} of ${matchingItems.length} matching items` +
+    (matchingItems.length !== wishlistItems.length
+      ? ` · ${wishlistItems.length} total`
+      : "");
+  wishlistTableBody.replaceChildren();
+
+  if (visibleItems.length === 0) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 9;
+    cell.textContent = wishlistItems.length === 0
+      ? "Your wishlist is empty. Add an item below."
+      : "No wishlist items match your search or filter.";
+    row.appendChild(cell);
+    wishlistTableBody.appendChild(row);
+  }
+
+  for (const item of visibleItems) {
+    const row = document.createElement("tr");
+    row.dataset.wishlistId = item.id;
+    const values = [
+      item.mediaType === "movie" ? "Movie" : "Vinyl",
+      item.title,
+      item.creator || "—",
+      item.format || "—",
+      formatWishlistPrice(item.targetPrice),
+      item.priority,
+      item.notes || "—",
+      Number.isFinite(Date.parse(item.createdAt))
+        ? new Date(item.createdAt).toLocaleDateString()
+        : "—"
+    ];
+
+    for (const value of values) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.appendChild(cell);
+    }
+
+    const actions = document.createElement("td");
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "Edit";
+    editButton.addEventListener("click", () => editWishlistItem(item));
+
+    const acquiredButton = document.createElement("button");
+    acquiredButton.type = "button";
+    acquiredButton.textContent = "Add to Collection";
+    acquiredButton.addEventListener("click", () => promoteWishlistItem(item));
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", () => removeWishlistItem(item));
+
+    actions.append(editButton, " ", acquiredButton, " ", deleteButton);
+    row.appendChild(actions);
+    wishlistTableBody.appendChild(row);
+  }
+
+  const remainingCount = matchingItems.length - visibleItems.length;
+  wishlistLoadMoreButton.hidden = remainingCount <= 0;
+  wishlistLoadMoreButton.textContent =
+    `Load ${Math.min(wishlistPageSize, remainingCount)} more`;
+}
+
+function resetWishlistForm(keepPanelOpen = false) {
+  editingWishlistItemId = null;
+  wishlistForm.reset();
+  saveWishlistItemButton.textContent = "Save wishlist item";
+  cancelWishlistEditButton.hidden = true;
+  wishlistFormSummary.textContent = "Add to wishlist";
+
+  if (!keepPanelOpen) {
+    wishlistFormPanel.open = false;
+  }
+}
+
+function editWishlistItem(item) {
+  editingWishlistItemId = item.id;
+  wishlistForm.elements.title.value = item.title;
+  wishlistForm.elements.mediaType.value = item.mediaType;
+  wishlistForm.elements.creator.value = item.creator || "";
+  wishlistForm.elements.format.value = item.format || "";
+  wishlistForm.elements.targetPrice.value =
+    item.targetPrice === undefined || item.targetPrice === null
+      ? ""
+      : item.targetPrice;
+  wishlistForm.elements.priority.value = item.priority || "Normal";
+  wishlistForm.elements.notes.value = item.notes || "";
+  wishlistFormPanel.open = true;
+  wishlistFormSummary.textContent = "Edit wishlist item";
+  saveWishlistItemButton.textContent = "Save changes";
+  cancelWishlistEditButton.hidden = false;
+  wishlistForm.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function removeWishlistItem(item) {
+  const confirmed = window.confirm(
+    `Remove "${item.title}" from your wishlist?`
+  );
+  if (!confirmed) return;
+
+  try {
+    await deleteWishlistItem(item.id);
+    wishlistVisibleCount = Math.max(wishlistPageSize, wishlistVisibleCount - 1);
+    await renderWishlist();
+  } catch (error) {
+    console.error("Could not delete wishlist item:", error);
+    alert("The wishlist item could not be deleted. Please try again.");
+  }
+}
+
+function promoteWishlistItem(item) {
+  setCatalogMode(item.mediaType, false);
+  resetFormForNewAlbum(true);
+  promotingWishlistItemId = item.id;
+  addRecordPanel.open = true;
+
+  if (item.mediaType === "movie") {
+    form.elements.movieTitle.value = item.title;
+    form.elements.format.value =
+      ["DVD", "Blu-ray", "VHS"].includes(item.format) ? item.format : "DVD";
+    form.elements.director.value = item.creator || "";
+    formHeading.textContent = "Add acquired movie to collection";
+    addRecordSummary.textContent = "Finish adding acquired movie";
+  } else {
+    form.elements.album.value = item.title;
+    form.elements.artist.value = item.creator || "";
+    formHeading.textContent = "Add acquired record to collection";
+    addRecordSummary.textContent = "Finish adding acquired record";
+  }
+
+  const collectionNotes = [
+    item.mediaType === "vinyl" && item.format
+      ? `Wishlist format or edition: ${item.format}`
+      : "",
+    item.notes || ""
+  ].filter(Boolean).join("\n\n");
+  if (collectionNotes) {
+    form.elements.notes.value = collectionNotes;
+    recordNotesDetails.open = true;
+  }
+
+  const hasTargetPrice =
+    item.targetPrice !== "" &&
+    item.targetPrice !== null &&
+    item.targetPrice !== undefined;
+  const targetPriceText = hasTargetPrice
+    ? `Wishlist target price: ${formatWishlistPrice(item.targetPrice)}.`
+    : "No wishlist target price was set.";
+  wishlistConversionNote.textContent =
+    `${targetPriceText} Enter the actual amount paid above, or leave it blank ` +
+    "if unknown. Wishlist notes transfer to the collection record.";
+  wishlistConversionNote.hidden = false;
+  saveButton.textContent = "Add to Collection";
+  cancelEditButton.hidden = false;
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (item.mediaType === "movie") {
+    form.elements.purchasePrice.focus();
+  } else if (item.creator) {
+    form.elements.purchasePrice.focus();
+  } else {
+    artistInput.focus();
   }
 }
 
@@ -1083,6 +1437,8 @@ function renderMovieTableRow(movie) {
   const title = document.createElement("span");
   title.textContent = movie.title || "—";
   titleContent.appendChild(title);
+  appendRecordNote(titleContent, movie);
+  appendLoanBadge(titleContent, movie);
   titleCell.appendChild(titleContent);
   row.appendChild(titleCell);
 
@@ -1128,7 +1484,10 @@ function renderMovieTableRow(movie) {
   deleteButton.textContent = "Delete";
   deleteButton.addEventListener("click", () => deleteAlbumFromCollection(movie));
 
-  actionsCell.append(editButton, " ", deleteButton);
+  const returnButton = createReturnButton(movie);
+  actionsCell.append(editButton);
+  if (returnButton) actionsCell.append(returnButton);
+  actionsCell.append(deleteButton);
   row.appendChild(actionsCell);
   tableBody.appendChild(row);
 }
@@ -1303,6 +1662,8 @@ if (coverData) {
     const albumTitle = document.createElement("span");
     albumTitle.textContent = album.album || "—";
     albumContent.appendChild(albumTitle);
+    appendRecordNote(albumContent, album);
+    appendLoanBadge(albumContent, album);
 
     albumCell.appendChild(albumContent);
     row.appendChild(albumCell);
@@ -1394,7 +1755,10 @@ if (coverData) {
         deleteAlbumFromCollection(album);
       });
 
-    actionsCell.append(editButton, " ", deleteButton);
+    const returnButton = createReturnButton(album);
+    actionsCell.append(editButton);
+    if (returnButton) actionsCell.append(returnButton);
+    actionsCell.append(deleteButton);
     row.appendChild(actionsCell);
     tableBody.appendChild(row);
   }
@@ -1417,6 +1781,8 @@ function loadAlbumForEditing(album) {
   form.elements.album.value = album.album || "";
   form.elements.genre.value = album.genre || "";
   form.elements.owner.value = album.owner || "";
+  form.elements.notes.value = album.notes || "";
+  recordNotesDetails.open = Boolean(album.notes);
   form.elements.storageLocation.value = album.storageLocation || "";
   form.elements.releaseDate.value = album.releaseDate || "";
   form.elements.pressingYear.value = album.pressingYear || "";
@@ -1431,6 +1797,12 @@ function loadAlbumForEditing(album) {
   album.vinylCondition || album.condition || "";
   form.elements.sleeveCondition.value = album.sleeveCondition || "";
   form.elements.needsReplacement.checked = Boolean(album.needsReplacement);
+  loanedOutInput.checked = album.loanedOut === true;
+  form.elements.loanedTo.value = album.loanedTo || "";
+  form.elements.loanDate.value = album.loanDate || "";
+  form.elements.loanDueDate.value = album.loanDueDate || "";
+  updateLoanFields();
+  loanDetails.open = loanedOutInput.checked;
 
 
   trackList.replaceChildren();
@@ -1453,6 +1825,7 @@ function loadAlbumForEditing(album) {
 
 function resetFormForNewAlbum(keepPanelOpen = false) {
   editingAlbumId = null;
+  promotingWishlistItemId = null;
   vinylCatalogToggle.disabled = false;
   movieCatalogToggle.disabled = false;
 
@@ -1461,6 +1834,11 @@ function resetFormForNewAlbum(keepPanelOpen = false) {
   }
 
   form.reset();
+  updateLoanFields();
+  loanDetails.open = false;
+  recordNotesDetails.open = false;
+  wishlistConversionNote.hidden = true;
+  wishlistConversionNote.textContent = "";
   setCatalogMode(catalogMode, false);
   albumImageInput.value = "";
   pendingAlbumImages = [];
@@ -1472,6 +1850,15 @@ function resetFormForNewAlbum(keepPanelOpen = false) {
   formHeading.textContent =
     catalogMode === "movie" ? "Add a Movie" : "Add a Record";
 }
+
+function updateLoanFields() {
+  const enabled = loanedOutInput.checked;
+  loanFields.disabled = !enabled;
+  loanFields.hidden = !enabled;
+  loanedToInput.required = enabled;
+}
+
+loanedOutInput.addEventListener("change", updateLoanFields);
 
 function escapeCsvCell(value) {
   const text = value === null || value === undefined ? "" : String(value);
@@ -1513,6 +1900,11 @@ function exportCatalogCsv(records) {
     "Storage location",
     "Price paid (USD)",
     "Owner",
+    "Notes",
+    "On loan",
+    "Loaned to",
+    "Date lent",
+    "Expected return date",
     "Date added",
     "Last edited",
     "Cover image names"
@@ -1541,6 +1933,11 @@ function exportCatalogCsv(records) {
     record.storageLocation,
     record.purchasePrice,
     record.owner,
+    record.notes,
+    record.loanedOut ? "Yes" : "No",
+    record.loanedTo,
+    record.loanDate,
+    record.loanDueDate,
     record.createdAt,
     record.updatedAt,
     (record.images || []).map((image) => image.name).filter(Boolean).join("; ")
@@ -1640,7 +2037,11 @@ shareInventoryPrintButton.addEventListener("click", async () => {
 });
 
 addRecordPanel.addEventListener("toggle", () => {
-  if (addRecordPanel.open && editingAlbumId === null) {
+  if (
+    addRecordPanel.open &&
+    editingAlbumId === null &&
+    promotingWishlistItemId === null
+  ) {
     resetFormForNewAlbum(true);
     if (catalogMode === "vinyl") {
       artistInput.focus();
@@ -1907,8 +2308,17 @@ form.addEventListener("submit", async (event) => {
       releaseYear: formData.get("releaseYear"),
       genre: formData.get("genre").trim(),
       owner: (formData.get("owner") || "").trim(),
+      notes: formData.get("notes").trim(),
       storageLocation: formData.get("storageLocation").trim(),
       purchasePrice: formData.get("purchasePrice"),
+      loanedOut: loanedOutInput.checked,
+      loanedTo: loanedOutInput.checked
+        ? formData.get("loanedTo").trim()
+        : "",
+      loanDate: loanedOutInput.checked ? formData.get("loanDate") : "",
+      loanDueDate: loanedOutInput.checked
+        ? formData.get("loanDueDate")
+        : "",
       images: [...editingAlbumImages, ...pendingAlbumImages]
     }
     : {
@@ -1918,10 +2328,19 @@ form.addEventListener("submit", async (event) => {
       album: toTitleCase(formData.get("album").trim()),
       genre: formData.get("genre").trim(),
       owner: (formData.get("owner") || "").trim(),
+      notes: formData.get("notes").trim(),
       storageLocation: formData.get("storageLocation").trim(),
       releaseDate: formData.get("releaseDate"),
       pressingYear: formData.get("pressingYear"),
       purchasePrice: formData.get("purchasePrice"),
+      loanedOut: loanedOutInput.checked,
+      loanedTo: loanedOutInput.checked
+        ? formData.get("loanedTo").trim()
+        : "",
+      loanDate: loanedOutInput.checked ? formData.get("loanDate") : "",
+      loanDueDate: loanedOutInput.checked
+        ? formData.get("loanDueDate")
+        : "",
       condition: formData.get("vinylCondition") || "",
       vinylCondition: formData.get("vinylCondition") || "",
       sleeveCondition: formData.get("sleeveCondition") || "",
@@ -1930,10 +2349,19 @@ form.addEventListener("submit", async (event) => {
       tracks: getTrackData()
     };
 
+  const wishlistItemId = promotingWishlistItemId;
+  const removeFromWishlist = wishlistItemId
+    ? window.confirm(
+      "The wishlist notes will transfer, but target price is not the price paid. " +
+      "Remove this item from the wishlist after saving?"
+    )
+    : false;
   try {
-    await saveAlbum(record);
-    resetFormForNewAlbum();
-    await renderAlbums();
+    if (wishlistItemId && removeFromWishlist) {
+      await saveAlbumAndDeleteWishlistItem(record, wishlistItemId);
+    } else {
+      await saveAlbum(record);
+    }
   } catch (error) {
     console.error("Could not save record:", error);
     alert(
@@ -1941,6 +2369,18 @@ form.addEventListener("submit", async (event) => {
         ? "The record could not be saved because browser storage is full. Export a backup and remove some cover art or records."
         : "The record could not be saved. Please try again."
     );
+    return;
+  }
+
+  resetFormForNewAlbum();
+  try {
+    await renderAlbums();
+    if (wishlistItemId) {
+      await renderWishlist();
+    }
+  } catch (error) {
+    console.error("Record saved, but the views could not refresh:", error);
+    alert("The record was saved, but the collection could not refresh. Reload the app to view it.");
   }
 });
 
@@ -1974,6 +2414,78 @@ ownerFilter.addEventListener("change", () => {
   });
 });
 
+loanFilter.addEventListener("change", () => {
+  renderAlbums().catch((error) => {
+    console.error("Could not filter loan status:", error);
+  });
+});
+
+wishlistFormPanel.addEventListener("toggle", () => {
+  if (wishlistFormPanel.open && editingWishlistItemId === null) {
+    resetWishlistForm(true);
+    wishlistForm.elements.title.focus();
+  }
+});
+
+wishlistForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(wishlistForm);
+  const item = {
+    id: editingWishlistItemId || createRecordId(),
+    title: toTitleCase(formData.get("title").trim()),
+    mediaType: formData.get("mediaType"),
+    creator: toTitleCase((formData.get("creator") || "").trim()),
+    format: formData.get("format").trim(),
+    targetPrice: formData.get("targetPrice"),
+    priority: formData.get("priority"),
+    notes: formData.get("notes").trim()
+  };
+
+  try {
+    await saveWishlistItem(item);
+  } catch (error) {
+    console.error("Could not save wishlist item:", error);
+    alert(
+      isStorageQuotaError(error)
+        ? "The wishlist item could not be saved because browser storage is full. Export a backup and clear space."
+        : "The wishlist item could not be saved. Please try again."
+    );
+    return;
+  }
+
+  resetWishlistForm();
+  wishlistVisibleCount = wishlistPageSize;
+  try {
+    await renderWishlist();
+  } catch (error) {
+    console.error("Wishlist item saved, but the wishlist could not refresh:", error);
+    alert("The wishlist item was saved, but the view could not refresh. Reload the app to view it.");
+  }
+});
+
+cancelWishlistEditButton.addEventListener("click", () => {
+  resetWishlistForm();
+});
+
+for (const control of [wishlistSearch, wishlistMediaFilter, wishlistSort]) {
+  control.addEventListener(
+    control === wishlistSearch ? "input" : "change",
+    () => {
+      wishlistVisibleCount = wishlistPageSize;
+      renderWishlist().catch((error) => {
+        console.error("Could not filter or sort the wishlist:", error);
+      });
+    }
+  );
+}
+
+wishlistLoadMoreButton.addEventListener("click", () => {
+  wishlistVisibleCount += wishlistPageSize;
+  renderWishlist().catch((error) => {
+    console.error("Could not load more wishlist items:", error);
+  });
+});
+
 function setCollectionView(mode, persist = true, shouldRender = true) {
   collectionViewMode = mode;
   const isGalleryView = mode === "gallery";
@@ -2004,15 +2516,16 @@ function setCollectionView(mode, persist = true, shouldRender = true) {
 tableViewToggle.addEventListener("click", () => setCollectionView("table"));
 galleryViewToggle.addEventListener("click", () => setCollectionView("gallery"));
 vinylCatalogToggle.addEventListener("click", () => {
-  if (editingAlbumId === null) {
+  if (editingAlbumId === null && promotingWishlistItemId === null) {
     setCatalogMode("vinyl");
   }
 });
 movieCatalogToggle.addEventListener("click", () => {
-  if (editingAlbumId === null) {
+  if (editingAlbumId === null && promotingWishlistItemId === null) {
     setCatalogMode("movie");
   }
 });
+wishlistToggle.addEventListener("click", showWishlist);
 
 shoppingViewToggle.addEventListener("click", () => {
   const tableWrapper = tableBody.closest(".table-wrapper");

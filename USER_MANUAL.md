@@ -4,7 +4,7 @@ Open [Analog Media Tracker](https://gwinnc.github.io/AnalogMediaTracker/) in a w
 
 ## Your collection and your data
 
-Your records are saved in the browser on the device you use. They are not synced between devices or shared with other people. If you clear this browser's site data, you may lose your collection. Export backups regularly and keep them somewhere safe.
+Your records are saved in the browser on the device you use. They are not synced between devices or shared with other people. If you clear this browser's site data, you may lose your collection. On iPhone, removing the Home Screen app can also erase its local data. Export a full backup before removing or reinstalling it, including when refreshing its icon, and keep backups somewhere safe.
 
 ## Add or edit vinyl and movies
 
@@ -12,6 +12,7 @@ Choose **Vinyl** or **Movies** above the collection to switch catalogs.
 
 - In **Vinyl**, enter the artist and album name, then add tracks and any pressing, condition, replacement, genre, storage, price, or owner details.
 - In **Movies**, enter a title. Choose DVD, Blu-ray, or VHS (DVD is selected by default); director, cinematographer, actors, release year, genre, storage location, price, and owner are optional.
+- Add optional **Notes** for details you want to keep with a record. Open **Loan details** to record who borrowed it and when; borrower is required when **Loaned out** is selected.
 - Optionally add up to four cover-art images. The first image is the cover. Choose **Make cover** under another image to change it. Select × to remove an image, or select an image to view it larger.
 - Choose **Save Record** or **Save Movie**.
 
@@ -22,10 +23,18 @@ To edit a record, choose **View / Edit** in Table or Gallery view. Make your cha
 - Open **Collection dashboard** for total counts and cost across both catalogs, top genres and owners, vinyl replacement needs, and recent activity.
 - Switch between **Table**, a list of records, and **Gallery**, album cards with cover art.
 - Select a cover image to open it larger.
-- Use **Sort by**, **Filter by genre**, and **Filter by owner** to sort or narrow either catalog. Vinyl also has a replacement filter. Search movies by title, director, actors, cinematographer, format, genre, owner, or storage location; search vinyl by artist, album, genre, owner, storage location, track titles, and issue notes.
+- Use **Sort by**, **Filter by genre**, and **Filter by owner** to sort or narrow either catalog. Vinyl also has a replacement filter. The **Loan status** filter shows records that are on loan or available; choose **Mark returned** when an item comes back. Search movies by title, director, actors, cinematographer, format, genre, owner, storage location, notes, or borrower; search vinyl by artist, album, genre, owner, storage location, notes, borrower, track titles, and issue notes.
 - When sorted by **Artist (A–Z)**, use the A–Z buttons to jump to an artist. In mobile Gallery view, the letter menu is beside the cards on the right.
 - **Shopping view** is available in Table view. It hides some details while you shop; choose **Show full collection** to return.
 - Use the **Dark mode** switch to choose a theme, or choose **Use system** to follow your device setting.
+
+## Keep a wishlist
+
+- Choose **Wishlist** above the collection to keep items you may want to buy. Add vinyl or movies with a title, optional artist/director, format, target price, priority, and notes.
+- Search the wishlist, filter by media type, and sort by newest, title, or priority. The list initially shows 50 items; choose **Load more** for additional entries.
+- Choose **Add to Collection** when you acquire an item. The title and creator are prefilled, and wishlist notes are copied into the collection Notes. A vinyl wishlist format or edition is also copied into Notes.
+- The target price is only a reference; it is never copied into **Price paid**. Enter the actual amount paid, or leave it blank.
+- When saving an acquired item, confirm to remove it from the wishlist, or cancel to keep it there.
 
 ## Export or print an inventory
 
@@ -41,7 +50,7 @@ Choose **Delete** and confirm. You can choose **Undo** within 10 seconds. After 
 
 - Open **Backup and help** to find backup and guide controls. Choose **Export Backup** to download a backup of all records.
 - To back up only one owner's records, select that owner in **Filter by owner**, then choose **Export Selected Owner**.
-- The JSON backup includes records and album-art images. Keep it somewhere safe; it may contain personal information.
+- A full JSON backup includes collection records, wishlist items, and album-art images. An owner-only backup contains only that owner's collection records. Keep backups somewhere safe; they may contain personal information.
 - To move records to another device, transfer the backup file there, select it under **Restore from backup file**, review the preview, and choose **Restore backup**.
 - Restoring adds records not already present. It updates a record with a matching ID only when the backup has a valid timestamp newer than the local version. If timestamps match or either timestamp is missing or invalid, the local version is kept. Restoring does not remove records absent from the backup, and matching contents are skipped.
 
@@ -57,9 +66,10 @@ Adding an icon creates a shortcut to the website; it does not sync your collecti
 4. If offered, turn on **Open as Web App**, then tap **Add**.
 5. Open Analog Media Tracker from the new Home Screen icon.
 
-The iPhone Home Screen icon uses a dedicated Apple icon. If you already added
-the app before an icon update, remove the old Home Screen shortcut and add it
-again to refresh its icon.
+The iPhone Home Screen icon uses a dedicated Apple icon. Before removing the
+old Home Screen app to refresh its icon, export a full backup: removing the app
+can erase its local collection. After saving the backup somewhere safe, remove
+the old app and add it again.
 
 ### Android phone or tablet
 

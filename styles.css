@@ -562,6 +562,32 @@ a:focus-visible {
   margin: 1.25rem 0 1.5rem;
 }
 
+.wishlist-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: end;
+  gap: 1rem;
+  margin: 1.25rem 0 1.5rem;
+}
+
+.wishlist-controls input,
+.wishlist-controls select {
+  margin: 0;
+}
+
+.loan-badge {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0.15rem 0.45rem;
+  color: var(--text);
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
 .catalog-tabs {
   display: flex;
   gap: 0.35rem;
@@ -1535,6 +1561,7 @@ input[type="file"]::file-selector-button:hover {
   .collection-controls,
   .collection-dashboard,
   #add-record-panel,
+  #wishlist-section,
   #collection-stats,
   #storage-warning,
   #collection-error,

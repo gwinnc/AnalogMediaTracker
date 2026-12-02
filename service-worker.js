@@ -1,4 +1,4 @@
-const CACHE_NAME = "analog-media-tracker-v32";
+const CACHE_NAME = "analog-media-tracker-v33";
 
 const APP_FILES = [
   "./",

@@ -7,10 +7,12 @@ Analog Media Tracker is a free, browser-based tool for organizing a vinyl record
 - Record artist, album, tracks, condition, pressing details, storage location, price, owner, and notes.
 - Catalog movies separately, with DVD, Blu-ray, or VHS format, director, cinematographer, actors, genre, and storage details.
 - Add cover-art images.
+- Keep a separate, searchable wishlist and promote acquired items into the collection.
+- Track loans with optional borrower and return dates.
 - Browse vinyl and movies in a table or gallery, and sort, filter, or search each catalog.
 - Review collection-wide totals, genre and owner breakdowns, replacement needs, and recent activity.
 - Export a catalog as CSV or print the currently filtered inventory.
-- Create JSON backups and restore them on another device.
+- Create JSON backups of your collection and wishlist, and restore them on another device.
 - Use the app on desktop or mobile, including as a home-screen shortcut.
 - Receive app updates while connected to the internet, with an optional reload prompt.
 
@@ -18,7 +20,7 @@ Analog Media Tracker is a free, browser-based tool for organizing a vinyl record
 
 Your collection is stored in your browser on your device. It is not synced to other devices or shared with other people. Clearing the browser's site data may remove your records, so export backups regularly and keep them somewhere safe.
 
-The app estimates browser-storage use when supported and warns when the browser estimates storage is nearly full. Restore operations only replace matching IDs when the backup has a newer valid timestamp; ambiguous timestamps preserve the local record. Duplicate or unchanged records are skipped. When an app update is ready, a reload banner appears.
+The app estimates browser-storage use when supported and warns when the browser estimates storage is nearly full. Restore operations only replace matching IDs when the backup has a newer valid timestamp; ambiguous timestamps preserve the local record. Duplicate or unchanged records are skipped. When an app update is ready, a reload banner appears. On iPhone, removing the Home Screen app can erase its local data, so export a full backup before removing or reinstalling it.
 
 ## User help
 

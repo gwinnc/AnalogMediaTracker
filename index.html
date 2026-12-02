@@ -41,7 +41,13 @@
   </div>
 </header>
 
-<section aria-labelledby="collection-heading">
+<div class="catalog-tabs" role="group" aria-label="Media catalog">
+  <button type="button" id="vinyl-catalog-toggle" aria-pressed="true">Vinyl</button>
+  <button type="button" id="movie-catalog-toggle" aria-pressed="false">Movies</button>
+  <button type="button" id="wishlist-toggle" aria-pressed="false">Wishlist</button>
+</div>
+
+<section id="collection-section" aria-labelledby="collection-heading">
   <h2 id="collection-heading">My Vinyl Collection</h2>
   <p id="collection-summary" aria-live="polite"></p>
   <p id="collection-stats" aria-live="polite"></p>
@@ -51,11 +57,6 @@
     <summary>Collection dashboard</summary>
     <div id="collection-dashboard-content" class="collection-dashboard-content"></div>
   </details>
-
-  <div class="catalog-tabs" role="group" aria-label="Media catalog">
-    <button type="button" id="vinyl-catalog-toggle" aria-pressed="true">Vinyl</button>
-    <button type="button" id="movie-catalog-toggle" aria-pressed="false">Movies</button>
-  </div>
 
   <div class="collection-controls">
     <details class="backup-help-panel">
@@ -73,6 +74,11 @@
         </div>
         <p class="backup-help-note">
           CSV exports all records in the selected catalog. Printing uses the current search and filters.
+        </p>
+        <p class="backup-help-note" role="note">
+          Your collection is stored on this device. On iPhone, removing the
+          Home Screen app can erase its local data. Export a full backup before
+          removing or reinstalling it, including to refresh its icon.
         </p>
         <p id="ios-print-help" class="backup-help-note" hidden>
           In the iPhone Home Screen app, share the inventory and choose Print.
@@ -118,6 +124,15 @@
       <label for="owner-filter">Filter by owner</label>
       <select id="owner-filter">
         <option value="">All owners</option>
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="loan-filter">Loan status</label>
+      <select id="loan-filter">
+        <option value="all">All records</option>
+        <option value="loaned">On loan</option>
+        <option value="available">Not on loan</option>
       </select>
     </div>
 
@@ -310,6 +325,7 @@
       inputmode="decimal"
       placeholder="0.00"
     >
+    <p id="wishlist-conversion-note" class="backup-help-note" hidden></p>
 
     <label for="owner">Owner (optional)</label>
     <input
@@ -319,12 +335,123 @@
       placeholder="e.g., Alex"
     >
 
+    <details id="record-notes-details">
+      <summary>Notes (optional)</summary>
+      <label for="record-notes">Notes</label>
+      <textarea id="record-notes" name="notes" rows="3"></textarea>
+    </details>
+
+    <details id="loan-details">
+      <summary>Loan details (optional)</summary>
+      <label class="needs-replacement-control">
+        <input type="checkbox" id="loaned-out" name="loanedOut">
+        <span>Loaned out</span>
+      </label>
+      <fieldset id="loan-fields" disabled hidden>
+        <label for="loaned-to">Borrowed by</label>
+        <input id="loaned-to" name="loanedTo">
+
+        <label for="loan-date">Date lent</label>
+        <input id="loan-date" name="loanDate" type="date">
+
+        <label for="loan-due-date">Expected return date (optional)</label>
+        <input id="loan-due-date" name="loanDueDate" type="date">
+      </fieldset>
+    </details>
+
     <button type="submit" id="save-album-button">Save Record</button>
     <button type="button" id="cancel-edit-button" hidden>Cancel Edit</button>
 </form>
 
   </section>
 </details>
+
+  <section id="wishlist-section" aria-labelledby="wishlist-heading" hidden>
+    <h2 id="wishlist-heading">Wishlist</h2>
+    <p id="wishlist-summary" aria-live="polite"></p>
+    <p id="wishlist-error" class="collection-error" role="alert" hidden></p>
+
+    <div class="wishlist-controls">
+      <div class="filter-field">
+        <label for="wishlist-search">Search wishlist</label>
+        <input id="wishlist-search" type="search" placeholder="Search title, artist, director, or notes">
+      </div>
+      <div class="filter-field">
+        <label for="wishlist-media-filter">Media type</label>
+        <select id="wishlist-media-filter">
+          <option value="">All media</option>
+          <option value="vinyl">Vinyl</option>
+          <option value="movie">Movies</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="wishlist-sort">Sort wishlist</label>
+        <select id="wishlist-sort">
+          <option value="added-desc">Recently added</option>
+          <option value="title-asc">Title (A–Z)</option>
+          <option value="priority-desc">Priority (high first)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Media</th>
+              <th scope="col">Title</th>
+              <th scope="col">Artist / Director</th>
+              <th scope="col">Format / edition</th>
+              <th scope="col">Target price</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Notes</th>
+              <th scope="col">Added</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="wishlist-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <button type="button" id="wishlist-load-more" hidden>Load 50 more</button>
+
+    <details id="wishlist-form-panel">
+      <summary id="wishlist-form-summary">Add to wishlist</summary>
+      <form id="wishlist-form">
+        <label for="wishlist-title">Title</label>
+        <input id="wishlist-title" name="title" required>
+
+        <label for="wishlist-media-type">Media type</label>
+        <select id="wishlist-media-type" name="mediaType">
+          <option value="vinyl">Vinyl</option>
+          <option value="movie">Movie</option>
+        </select>
+
+        <label for="wishlist-creator">Artist / Director (optional)</label>
+        <input id="wishlist-creator" name="creator">
+
+        <label for="wishlist-format">Format or edition (optional)</label>
+        <input id="wishlist-format" name="format">
+
+        <label for="wishlist-target-price">Target price (USD, optional)</label>
+        <input id="wishlist-target-price" name="targetPrice" type="number" min="0" step="0.01" inputmode="decimal">
+
+        <label for="wishlist-priority">Priority</label>
+        <select id="wishlist-priority" name="priority">
+          <option>Normal</option>
+          <option>High</option>
+          <option>Low</option>
+        </select>
+
+        <label for="wishlist-notes">Notes (optional)</label>
+        <textarea id="wishlist-notes" name="notes" rows="3"></textarea>
+
+        <button type="submit" id="save-wishlist-item">Save wishlist item</button>
+        <button type="button" id="cancel-wishlist-edit" hidden>Cancel edit</button>
+      </form>
+    </details>
+  </section>
 
 <dialog id="restore-preview-dialog" class="app-dialog" aria-labelledby="restore-preview-title">
   <div class="restore-preview-content">
@@ -334,6 +461,7 @@
       <li id="restore-preview-additions"></li>
       <li id="restore-preview-updates"></li>
       <li id="restore-preview-skips"></li>
+      <li id="restore-preview-wishlist"></li>
     </ul>
     <p class="dialog-note">
       Existing records with matching IDs are replaced only by newer backup versions.

@@ -13,8 +13,11 @@ vm.runInContext(source, context);
 const {
   albumSignature,
   createBackupRestorePlan,
+  createWishlistRestorePlan,
   hasUniqueAlbumIds,
-  isValidAlbum
+  isValidAlbum,
+  isValidWishlistItem,
+  wishlistSignature
 } = context;
 
 function vinyl(overrides = {}) {
@@ -39,11 +42,35 @@ function vinyl(overrides = {}) {
   };
 }
 
+function wishlistItem(overrides = {}) {
+  return {
+    id: "wish-1",
+    title: "Wanted Album",
+    mediaType: "vinyl",
+    creator: "Artist",
+    format: "First pressing",
+    targetPrice: "25",
+    priority: "Normal",
+    notes: "",
+    updatedAt: "2026-01-01T12:00:00.000Z",
+    ...overrides
+  };
+}
+
 test("duplicate signatures include metadata omitted by the old implementation", () => {
   const first = vinyl();
   const second = vinyl({ sleeveCondition: "Poor" });
 
   assert.notEqual(albumSignature(first), albumSignature(second));
+});
+
+test("record notes are validated and included in duplicate signatures", () => {
+  assert.equal(isValidAlbum(vinyl({ notes: "Keep with the inserts" })), true);
+  assert.equal(isValidAlbum(vinyl({ notes: 12 })), false);
+  assert.notEqual(
+    albumSignature(vinyl({ notes: "First note" })),
+    albumSignature(vinyl({ notes: "Different note" }))
+  );
 });
 
 test("duplicate signatures distinguish different image data of equal length", () => {
@@ -213,4 +240,53 @@ test("backup validation accepts image counts from older app versions", () => {
   });
 
   assert.equal(isValidAlbum(vinyl({ images: legacyImages })), true);
+});
+
+test("loan metadata is optional but requires a borrower while loaned out", () => {
+  assert.equal(isValidAlbum(vinyl()), true);
+  assert.equal(isValidAlbum(vinyl({ loanedOut: true, loanedTo: "Sam" })), true);
+  assert.equal(isValidAlbum(vinyl({ loanedOut: true, loanedTo: "" })), false);
+  assert.equal(isValidAlbum(vinyl({ loanedOut: "yes" })), false);
+});
+
+test("wishlist validation requires a title, valid media type, priority, and price", () => {
+  assert.equal(isValidWishlistItem(wishlistItem()), true);
+  assert.equal(isValidWishlistItem(wishlistItem({ mediaType: "other" })), false);
+  assert.equal(isValidWishlistItem(wishlistItem({ title: " " })), false);
+  assert.equal(isValidWishlistItem(wishlistItem({ priority: "Urgent" })), false);
+  assert.equal(isValidWishlistItem(wishlistItem({ targetPrice: "-1" })), false);
+});
+
+test("wishlist restore preserves newer local entries and updates from newer backups", () => {
+  const existing = wishlistItem({
+    notes: "Local note",
+    updatedAt: "2026-02-01T12:00:00.000Z"
+  });
+  const olderBackup = wishlistItem({
+    notes: "Old note",
+    updatedAt: "2026-01-01T12:00:00.000Z"
+  });
+  const newerBackup = wishlistItem({
+    notes: "New note",
+    updatedAt: "2026-03-01T12:00:00.000Z"
+  });
+
+  const olderPlan = createWishlistRestorePlan([olderBackup], [existing]);
+  assert.equal(olderPlan.operations.length, 0);
+  assert.equal(olderPlan.skippedNewerCount, 1);
+
+  const newerPlan = createWishlistRestorePlan([newerBackup], [existing]);
+  assert.equal(newerPlan.operations[0].notes, "New note");
+  assert.equal(newerPlan.updatedCount, 1);
+});
+
+test("wishlist signatures distinguish media type and target price", () => {
+  assert.notEqual(
+    wishlistSignature(wishlistItem()),
+    wishlistSignature(wishlistItem({ mediaType: "movie" }))
+  );
+  assert.notEqual(
+    wishlistSignature(wishlistItem()),
+    wishlistSignature(wishlistItem({ targetPrice: "30" }))
+  );
 });

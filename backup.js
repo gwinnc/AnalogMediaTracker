@@ -8,12 +8,14 @@ const restorePreviewFile = document.getElementById("restore-preview-file");
 const restorePreviewAdditions = document.getElementById("restore-preview-additions");
 const restorePreviewUpdates = document.getElementById("restore-preview-updates");
 const restorePreviewSkips = document.getElementById("restore-preview-skips");
+const restorePreviewWishlist = document.getElementById("restore-preview-wishlist");
 
-function downloadBackup(albums, filenamePrefix) {
+function downloadBackup(albums, wishlistItems, filenamePrefix) {
   const backup = {
     app: "AnalogMediaTracker",
     exportedAt: new Date().toISOString(),
-    albums
+    albums,
+    wishlist: wishlistItems
   };
 
   const file = new Blob(
@@ -37,8 +39,11 @@ function downloadBackup(albums, filenamePrefix) {
 
 exportBackupButton.addEventListener("click", async () => {
   try {
-    const albums = await getAlbums();
-    downloadBackup(albums, "analog-media-tracker-backup");
+    const [albums, wishlistItems] = await Promise.all([
+      getAlbums(),
+      getWishlistItems()
+    ]);
+    downloadBackup(albums, wishlistItems, "analog-media-tracker-backup");
   } catch (error) {
     console.error("Could not export the collection backup:", error);
     alert("The backup could not be created. Check the browser console for details.");
@@ -74,6 +79,7 @@ exportOwnerBackupButton.addEventListener("click", async () => {
 
     downloadBackup(
       ownerAlbums,
+      [],
       `analog-media-tracker-${ownerSlug}-backup`
     );
   } catch (error) {
@@ -82,7 +88,7 @@ exportOwnerBackupButton.addEventListener("click", async () => {
   }
 });
 
-function confirmBackupRestore(file, plan) {
+function confirmBackupRestore(file, plan, wishlistPlan) {
   restorePreviewFile.textContent = file.name;
   restorePreviewAdditions.textContent =
     `Add: ${plan.importedCount} record(s)`;
@@ -107,6 +113,9 @@ function confirmBackupRestore(file, plan) {
   restorePreviewSkips.textContent =
     `Skip: ${plan.skippedCount} record(s)` +
     (skipReasons.length ? ` (${skipReasons.join("; ")})` : "");
+  restorePreviewWishlist.textContent =
+    `Wishlist: add ${wishlistPlan.importedCount}, update ` +
+    `${wishlistPlan.updatedCount}, skip ${wishlistPlan.skippedCount} item(s)`;
 
   return new Promise((resolve) => {
     restorePreviewDialog.addEventListener(
@@ -132,10 +141,13 @@ restoreBackupFile.addEventListener("change", async () => {
     if (
       !backup ||
       backup.app !== "AnalogMediaTracker" ||
-      !Array.isArray(backup.albums)
+      !Array.isArray(backup.albums) ||
+      (backup.wishlist !== undefined && !Array.isArray(backup.wishlist))
     ) {
       throw new Error("This file does not look like an AnalogMediaTracker backup.");
     }
+
+    const backupWishlist = backup.wishlist || [];
 
     if (!backup.albums.every(isValidAlbum)) {
       throw new Error(
@@ -143,29 +155,43 @@ restoreBackupFile.addEventListener("change", async () => {
       );
     }
 
+    if (!backupWishlist.every(isValidWishlistItem)) {
+      throw new Error("One or more wishlist items in the file are invalid.");
+    }
+
     if (!hasUniqueAlbumIds(backup.albums)) {
       throw new Error("The backup contains duplicate record IDs.");
     }
 
-    if (backup.albums.length === 0) {
-      alert("This backup contains no records.");
+    if (!hasUniqueAlbumIds(backupWishlist)) {
+      throw new Error("The backup contains duplicate wishlist IDs.");
+    }
+
+    if (backup.albums.length === 0 && backupWishlist.length === 0) {
+      alert("This backup contains no records or wishlist items.");
       return;
     }
 
     const existingAlbums = await getAlbums();
+    const existingWishlist = await getWishlistItems();
     const plan = createBackupRestorePlan(backup.albums, existingAlbums);
-    const confirmed = await confirmBackupRestore(file, plan);
+    const wishlistPlan = createWishlistRestorePlan(
+      backupWishlist,
+      existingWishlist
+    );
+    const confirmed = await confirmBackupRestore(file, plan, wishlistPlan);
 
     if (!confirmed) {
       return;
     }
 
-    if (plan.operations.length > 0) {
-      await saveAlbums(plan.operations);
+    if (plan.operations.length > 0 || wishlistPlan.operations.length > 0) {
+      await saveBackupData(plan.operations, wishlistPlan.operations);
     }
 
     try {
       await renderAlbums();
+      await renderWishlist();
     } catch (error) {
       console.error("Backup restored, but the collection could not refresh:", error);
       alert(
@@ -193,7 +219,9 @@ restoreBackupFile.addEventListener("change", async () => {
 
     alert(
       `Added ${plan.importedCount} record(s), updated ${plan.updatedCount}, ` +
-      `and skipped ${plan.skippedCount} record(s)` +
+      `added ${wishlistPlan.importedCount} wishlist item(s), updated ` +
+      `${wishlistPlan.updatedCount}, and skipped ${plan.skippedCount} ` +
+      `record(s) and ${wishlistPlan.skippedCount} wishlist item(s)` +
       (skipDetails.length ? ` (${skipDetails.join("; ")}).` : ".")
     );
 
@@ -204,6 +232,10 @@ restoreBackupFile.addEventListener("change", async () => {
     alert(
       error && error.message === "The backup contains duplicate record IDs."
         ? "The backup contains duplicate record IDs and cannot be restored safely."
+        : error && error.message === "The backup contains duplicate wishlist IDs."
+          ? "The backup contains duplicate wishlist IDs and cannot be restored safely."
+          : error && error.message === "One or more wishlist items in the file are invalid."
+            ? "One or more wishlist items in the backup are invalid."
         : isStorageQuotaError(error)
           ? "The restore could not be completed because browser storage is full. The collection was left unchanged."
           : "The backup could not be restored. Make sure you selected a valid " +
