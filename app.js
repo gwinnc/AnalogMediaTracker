@@ -18,6 +18,10 @@ const storageWarning = document.querySelector("#storage-warning");
 const collectionError = document.querySelector("#collection-error");
 const exportCsvButton = document.querySelector("#export-csv-button");
 const printInventoryButton = document.querySelector("#print-inventory-button");
+const shareInventoryPrintButton = document.querySelector(
+  "#share-inventory-print-button"
+);
+const iosPrintHelp = document.querySelector("#ios-print-help");
 const shoppingViewToggle = document.querySelector("#shopping-view-toggle");
 const tableViewToggle = document.querySelector("#table-view-toggle");
 const galleryViewToggle = document.querySelector("#gallery-view-toggle");
@@ -47,6 +51,18 @@ const collectionViewPreferenceKey = "analog-media-tracker-view";
 const undoDeleteNotice = document.querySelector("#undo-delete-notice");
 const undoDeleteMessage = document.querySelector("#undo-delete-message");
 const undoDeleteButton = document.querySelector("#undo-delete-button");
+
+const isIosDevice =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandaloneApp =
+  navigator.standalone === true ||
+  window.matchMedia("(display-mode: standalone)").matches;
+
+if (isIosDevice && isStandaloneApp) {
+  iosPrintHelp.hidden = false;
+  shareInventoryPrintButton.hidden = false;
+}
 
 let themePreference = "system";
 let undoDeleteAlbum = null;
@@ -1566,6 +1582,61 @@ exportCsvButton.addEventListener("click", async () => {
 
 printInventoryButton.addEventListener("click", () => {
   window.print();
+});
+
+function getPrintableInventoryText() {
+  const header = document.querySelector(`#${catalogMode}-table-header`);
+  const headings = [...header.querySelectorAll("th")]
+    .slice(0, -1)
+    .map((cell) => cell.textContent.trim());
+  const rows = [...tableBody.querySelectorAll("tr[data-album-id]")];
+  const records = rows.map((row, index) => {
+    const values = [...row.cells]
+      .slice(0, headings.length)
+      .map((cell) => {
+        const trackItems = [...cell.querySelectorAll("details li")]
+          .map((item) => item.textContent.trim())
+          .filter(Boolean);
+        const value = trackItems.length > 0
+          ? trackItems.join("; ")
+          : cell.textContent.trim();
+        return value.replace(/\s+/g, " ") || "—";
+      });
+
+    return [
+      `Item ${index + 1}`,
+      ...headings.map((heading, headingIndex) =>
+        `${heading}: ${values[headingIndex] || "—"}`
+      )
+    ].join("\n");
+  });
+
+  const catalogName = catalogMode === "movie" ? "Movie" : "Vinyl";
+  return [
+    `${catalogName} Inventory (${rows.length} items)`,
+    new Date().toLocaleDateString(),
+    "",
+    records.join("\n\n")
+  ].join("\n");
+}
+
+shareInventoryPrintButton.addEventListener("click", async () => {
+  const records = tableBody.querySelectorAll("tr[data-album-id]");
+  if (records.length === 0) {
+    alert("There are no visible records to share.");
+    return;
+  }
+
+  try {
+    await navigator.share({
+      title: `${catalogMode === "movie" ? "Movie" : "Vinyl"} Inventory`,
+      text: getPrintableInventoryText()
+    });
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    console.error("Could not share the inventory for printing:", error);
+    alert("The inventory could not be shared. Open the app in Safari to print.");
+  }
 });
 
 addRecordPanel.addEventListener("toggle", () => {

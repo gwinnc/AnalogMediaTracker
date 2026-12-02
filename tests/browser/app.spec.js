@@ -172,6 +172,52 @@ test("exports movie records with movie-specific CSV fields", async ({ page }) =>
   expect(csv).toContain('"Test Director"');
 });
 
+test("shares the filtered inventory for printing in an iPhone standalone app", async ({
+  page
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X)"
+    });
+    Object.defineProperty(navigator, "standalone", {
+      configurable: true,
+      value: true
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data) => {
+        window.__sharedInventory = data;
+      }
+    });
+  });
+
+  await page.goto("/");
+  await page.locator("#add-record-summary").click();
+  await expect(page.locator("#artist")).toBeFocused();
+  await page.locator("#artist").fill("Included Artist");
+  await page.locator("#album").fill("Visible Album");
+  await page.locator("#save-album-button").click();
+  await page.locator("#add-record-summary").click();
+  await expect(page.locator("#artist")).toBeFocused();
+  await page.locator("#artist").fill("Excluded Artist");
+  await page.locator("#album").fill("Filtered Album");
+  await page.locator("#save-album-button").click();
+
+  await page.locator(".backup-help-panel > summary").click();
+  await expect(page.locator("#share-inventory-print-button")).toBeVisible();
+  await expect(page.locator("#ios-print-help")).toBeVisible();
+  await page.locator("#collection-search").fill("Visible Album");
+  await page.locator("#share-inventory-print-button").click();
+
+  const sharedInventory = await page.evaluate(
+    () => window.__sharedInventory
+  );
+  expect(sharedInventory.title).toBe("Vinyl Inventory");
+  expect(sharedInventory.text).toContain("Visible Album");
+  expect(sharedInventory.text).not.toContain("Filtered Album");
+});
+
 test("offline reload works and app updates wait for the user", async ({ page, context }) => {
   await page.goto("/");
   await page.evaluate(async () => {

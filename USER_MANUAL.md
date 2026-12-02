@@ -31,6 +31,7 @@ To edit a record, choose **View / Edit** in Table or Gallery view. Make your cha
 
 - Open **Backup and help**, then choose **Export catalog CSV** to download all records in the selected catalog. The CSV includes the catalog's details, track and issue notes, dates, and cover-image filenames.
 - Choose **Print visible inventory** to print the current table results. Search and filters apply; the print layout includes track details and omits action buttons.
+- In the iPhone Home Screen app, use **Share inventory for printing** and choose **Print** from the iOS share sheet. If Print is not available there, open the app in Safari and use **Print visible inventory**.
 
 ## Delete a record
 
