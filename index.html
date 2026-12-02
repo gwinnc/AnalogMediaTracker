@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="icon" type="image/svg+xml" href="icons/record-icon.svg">
     <script src="database.js" defer></script>
+    <script src="collection-utils.js" defer></script>
     <script src="app.js" defer></script>
     <script src="backup.js" defer></script>
     <link rel="manifest" href="manifest.json">
@@ -14,6 +15,10 @@
     <title>Analog Media Tracker</title>
 </head>
 <body>
+<div id="app-update-banner" class="app-update-banner" role="status" hidden>
+  <span>An update is ready.</span>
+  <button type="button" id="app-update-button">Reload</button>
+</div>
 <header class="app-header">
   <div class="app-heading">
     <p class="app-eyebrow">YOUR MEDIA LIBRARY</p>
@@ -39,6 +44,12 @@
   <h2 id="collection-heading">My Vinyl Collection</h2>
   <p id="collection-summary" aria-live="polite"></p>
   <p id="collection-stats" aria-live="polite"></p>
+  <p id="storage-warning" class="storage-warning" role="status" hidden></p>
+  <p id="collection-error" class="collection-error" role="alert" hidden></p>
+  <details class="collection-dashboard">
+    <summary>Collection dashboard</summary>
+    <div id="collection-dashboard-content" class="collection-dashboard-content"></div>
+  </details>
 
   <div class="catalog-tabs" role="group" aria-label="Media catalog">
     <button type="button" id="vinyl-catalog-toggle" aria-pressed="true">Vinyl</button>
@@ -52,8 +63,13 @@
         <div class="collection-actions">
           <button type="button" id="export-backup-button">Export Backup</button>
           <button type="button" id="export-owner-backup-button">Export Selected Owner</button>
+          <button type="button" id="export-csv-button">Export catalog CSV</button>
+          <button type="button" id="print-inventory-button">Print visible inventory</button>
           <a class="user-guide-link" href="./user-guide.html">User Guide</a>
         </div>
+        <p class="backup-help-note">
+          CSV exports all records in the selected catalog. Printing uses the current search and filters.
+        </p>
 
         <div class="filter-field">
           <label for="restore-backup-file">Restore from backup file</label>
@@ -312,7 +328,7 @@
       <li id="restore-preview-skips"></li>
     </ul>
     <p class="dialog-note">
-      Existing records with matching IDs will be replaced by backup versions.
+      Existing records with matching IDs are replaced only by newer backup versions.
       Records missing from this backup will remain in your collection.
     </p>
     <form method="dialog" class="dialog-actions">
@@ -332,6 +348,9 @@
 
 <script>
     const backToTopButton = document.querySelector("#back-to-top-button");
+  const appUpdateBanner = document.querySelector("#app-update-banner");
+  const appUpdateButton = document.querySelector("#app-update-button");
+  let waitingServiceWorker = null;
 
   function updateBackToTopButton() {
     backToTopButton.hidden = window.scrollY === 0;
@@ -351,11 +370,43 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./service-worker.js")
+        .then((registration) => {
+          const showUpdate = (worker) => {
+            waitingServiceWorker = worker;
+            appUpdateBanner.hidden = false;
+          };
+
+          if (registration.waiting) {
+            showUpdate(registration.waiting);
+          }
+
+          registration.addEventListener("updatefound", () => {
+            const newWorker = registration.installing;
+            if (!newWorker) return;
+
+            newWorker.addEventListener("statechange", () => {
+              if (
+                newWorker.state === "installed" &&
+                navigator.serviceWorker.controller
+              ) {
+                showUpdate(newWorker);
+              }
+            });
+          });
+        })
         .catch((error) => {
           console.error("Service worker registration failed:", error);
         });
     });
   }
+
+  appUpdateButton.addEventListener("click", () => {
+    if (!waitingServiceWorker) return;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      window.location.reload();
+    }, { once: true });
+    waitingServiceWorker.postMessage({ type: "SKIP_WAITING" });
+  });
 </script>
 </body>
 </html>

@@ -19,12 +19,18 @@ To edit a record, choose **View / Edit** in Table or Gallery view. Make your cha
 
 ## Browse your collection
 
+- Open **Collection dashboard** for total counts and cost across both catalogs, top genres and owners, vinyl replacement needs, and recent activity.
 - Switch between **Table**, a list of records, and **Gallery**, album cards with cover art.
 - Select a cover image to open it larger.
 - Use **Sort by**, **Filter by genre**, and **Filter by owner** to sort or narrow either catalog. Vinyl also has a replacement filter. Search movies by title, director, actors, cinematographer, format, genre, owner, or storage location; search vinyl by artist, album, genre, owner, storage location, track titles, and issue notes.
 - When sorted by **Artist (A–Z)**, use the A–Z buttons to jump to an artist. In mobile Gallery view, the letter menu is beside the cards on the right.
 - **Shopping view** is available in Table view. It hides some details while you shop; choose **Show full collection** to return.
 - Use the **Dark mode** switch to choose a theme, or choose **Use system** to follow your device setting.
+
+## Export or print an inventory
+
+- Open **Backup and help**, then choose **Export catalog CSV** to download all records in the selected catalog. The CSV includes the catalog's details, track and issue notes, dates, and cover-image filenames.
+- Choose **Print visible inventory** to print the current table results. Search and filters apply; the print layout includes track details and omits action buttons.
 
 ## Delete a record
 
@@ -36,7 +42,7 @@ Choose **Delete** and confirm. You can choose **Undo** within 10 seconds. After 
 - To back up only one owner's records, select that owner in **Filter by owner**, then choose **Export Selected Owner**.
 - The JSON backup includes records and album-art images. Keep it somewhere safe; it may contain personal information.
 - To move records to another device, transfer the backup file there, select it under **Restore from backup file**, review the preview, and choose **Restore backup**.
-- Restoring adds records not already present and replaces records with matching IDs. It does not remove records absent from the backup. Records with matching contents are skipped.
+- Restoring adds records not already present. It updates a record with a matching ID only when the backup has a valid timestamp newer than the local version. If timestamps match or either timestamp is missing or invalid, the local version is kept. Restoring does not remove records absent from the backup, and matching contents are skipped.
 
 ## Add the app to your device
 
@@ -71,6 +77,8 @@ Menu wording varies by device and browser. If **Install app** is not shown, choo
 
 ## Updates and offline use
 
-Open the app while online from time to time so it can receive updates. If it looks out of date, close it completely and reopen it while online.
+Open the app while online from time to time so it can receive updates. When a new app version is ready, an **An update is ready** banner appears; choose **Reload** to activate it.
 
 After the first successful online visit, the app may remain available offline. Keep a backup even if you use it offline.
+
+The collection page may show estimated browser-storage use below the collection controls. If the browser estimates storage is nearly full, a warning appears. If storage becomes full, saving or deleting records may stop working until storage is freed or a backup is exported.

@@ -11,6 +11,13 @@ const replacementFilter = document.querySelector("#replacement-filter");
 const genreFilter = document.querySelector("#genre-filter");
 const ownerFilter = document.querySelector("#owner-filter");
 const collectionSummary = document.querySelector("#collection-summary");
+const collectionDashboardContent = document.querySelector(
+  "#collection-dashboard-content"
+);
+const storageWarning = document.querySelector("#storage-warning");
+const collectionError = document.querySelector("#collection-error");
+const exportCsvButton = document.querySelector("#export-csv-button");
+const printInventoryButton = document.querySelector("#print-inventory-button");
 const shoppingViewToggle = document.querySelector("#shopping-view-toggle");
 const tableViewToggle = document.querySelector("#table-view-toggle");
 const galleryViewToggle = document.querySelector("#gallery-view-toggle");
@@ -58,6 +65,144 @@ try {
 
 function getRecordType(record) {
   return record.mediaType === "movie" ? "movie" : "vinyl";
+}
+
+function getDashboardBreakdown(records, field) {
+  const counts = new Map();
+  for (const record of records) {
+    const label = (record[field] || "").trim() || "Not specified";
+    const key = label.toLocaleLowerCase();
+    const entry = counts.get(key) || { label, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  }
+
+  return [...counts.values()]
+    .sort((first, second) =>
+      second.count - first.count ||
+      first.label.localeCompare(second.label, undefined, { sensitivity: "base" })
+    )
+    .slice(0, 5);
+}
+
+function renderCollectionDashboard(records) {
+  collectionDashboardContent.replaceChildren();
+
+  const vinylRecords = records.filter(
+    (record) => getRecordType(record) === "vinyl"
+  );
+  const movieRecords = records.filter(
+    (record) => getRecordType(record) === "movie"
+  );
+  const totalCost = records.reduce((total, record) => {
+    const price = Number(record.purchasePrice);
+    return Number.isFinite(price) && price >= 0 ? total + price : total;
+  }, 0);
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const recentlyEdited = records.filter((record) => {
+    const createdAt = Date.parse(record.createdAt);
+    const updatedAt = Date.parse(record.updatedAt);
+    return (
+      Number.isFinite(createdAt) &&
+      Number.isFinite(updatedAt) &&
+      updatedAt > createdAt &&
+      updatedAt >= thirtyDaysAgo
+    );
+  });
+  const metrics = [
+    ["Total items", records.length],
+    ["Vinyl records", vinylRecords.length],
+    ["Movies", movieRecords.length],
+    [
+      "Total recorded cost",
+      new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: "USD"
+      }).format(totalCost)
+    ],
+    [
+      "Vinyl needing replacement",
+      vinylRecords.filter((record) => record.needsReplacement === true).length
+    ],
+    ["Edited in the last 30 days", recentlyEdited.length]
+  ];
+  const metricGrid = document.createElement("div");
+  metricGrid.className = "dashboard-metrics";
+
+  for (const [label, value] of metrics) {
+    const metric = document.createElement("article");
+    metric.className = "dashboard-metric";
+    const metricLabel = document.createElement("span");
+    metricLabel.textContent = label;
+    const metricValue = document.createElement("strong");
+    metricValue.textContent = value;
+    metric.append(metricLabel, metricValue);
+    metricGrid.appendChild(metric);
+  }
+  collectionDashboardContent.appendChild(metricGrid);
+
+  const breakdownGrid = document.createElement("div");
+  breakdownGrid.className = "dashboard-breakdowns";
+  for (const [title, field] of [["Top genres", "genre"], ["Top owners", "owner"]]) {
+    const panel = document.createElement("div");
+    panel.className = "dashboard-panel";
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    const list = document.createElement("ul");
+    const entries = getDashboardBreakdown(records, field);
+
+    if (entries.length === 0) {
+      const emptyEntry = document.createElement("li");
+      emptyEntry.textContent = "No records yet";
+      list.appendChild(emptyEntry);
+    } else {
+      for (const entry of entries) {
+        const item = document.createElement("li");
+        item.textContent = `${entry.label}: ${entry.count}`;
+        list.appendChild(item);
+      }
+    }
+
+    panel.append(heading, list);
+    breakdownGrid.appendChild(panel);
+  }
+  collectionDashboardContent.appendChild(breakdownGrid);
+
+  const recentPanel = document.createElement("div");
+  recentPanel.className = "dashboard-panel";
+  const recentHeading = document.createElement("h3");
+  recentHeading.textContent = "Recently added or edited";
+  const recentList = document.createElement("ul");
+  recentList.className = "dashboard-recent-list";
+  const recentRecords = records
+    .map((record) => ({
+      record,
+      timestamp: Date.parse(record.updatedAt || record.createdAt)
+    }))
+    .filter((entry) => Number.isFinite(entry.timestamp))
+    .sort((first, second) => second.timestamp - first.timestamp)
+    .slice(0, 5);
+
+  if (recentRecords.length === 0) {
+    const emptyEntry = document.createElement("li");
+    emptyEntry.textContent = "No recent activity";
+    recentList.appendChild(emptyEntry);
+  } else {
+    for (const { record, timestamp } of recentRecords) {
+      const isMovie = getRecordType(record) === "movie";
+      const title = isMovie ? record.title : record.album;
+      const creator = isMovie ? record.director : record.artist;
+      const item = document.createElement("li");
+      item.textContent =
+        `${isMovie ? "Movie" : "Vinyl"}: ${title || "Untitled"}` +
+        `${creator ? ` — ${creator}` : ""} · ` +
+        new Date(timestamp).toLocaleDateString();
+      recentList.appendChild(item);
+    }
+  }
+
+  recentPanel.append(recentHeading, recentList);
+  collectionDashboardContent.appendChild(recentPanel);
 }
 
 function setCatalogMode(mode, render = true) {
@@ -218,6 +363,56 @@ undoDeleteButton.addEventListener("click", async () => {
 
 let editingAlbumId = null;
 
+function createRecordId() {
+  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+
+  return `record-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+async function updateStorageEstimate() {
+  const stats = document.querySelector("#collection-stats");
+  if (!stats || !navigator.storage || !navigator.storage.estimate) {
+    storageWarning.hidden = true;
+    return;
+  }
+
+  try {
+    const estimate = await navigator.storage.estimate();
+    if (!Number.isFinite(estimate.usage) || !Number.isFinite(estimate.quota)) {
+      storageWarning.hidden = true;
+      return;
+    }
+
+    storageWarning.hidden =
+      estimate.quota <= 0 || estimate.usage / estimate.quota < 0.9;
+    if (!storageWarning.hidden) {
+      storageWarning.textContent =
+        "Browser storage is running low. Export a backup and clear space to help avoid save failures.";
+    }
+
+    const usedMegabytes = estimate.usage / (1024 * 1024);
+    const totalMegabytes = estimate.quota / (1024 * 1024);
+    const storageText =
+      `Browser storage: ${usedMegabytes < 0.1 ? "<0.1" : usedMegabytes.toFixed(1)} MB used`;
+    const existingText = stats.textContent;
+    stats.textContent =
+      existingText && totalMegabytes > 0
+        ? `${existingText} · ${storageText}`
+        : storageText;
+  } catch (error) {
+    storageWarning.hidden = true;
+    console.warn("Could not estimate browser storage:", error);
+  }
+}
+
+function showCollectionError() {
+  collectionError.textContent =
+    "The collection could not be read from browser storage. Your records have not been deleted. Check browser storage and reload the app.";
+  collectionError.hidden = false;
+}
+
 function createTrackRow(track = {}) {
   const previousRows = [...trackList.querySelectorAll(".track-row")];
 
@@ -344,7 +539,11 @@ function getTrackData() {
         issue: value("issue")
       };
     })
-    .filter((track) => track.title || track.issue)
+    .filter(
+      (track) =>
+        track.title ||
+        (track.issue && track.issue.trim().toLowerCase() !== "none")
+    )
     .sort((first, second) => {
       const sideOrder = first.side.localeCompare(second.side, undefined, {
         sensitivity: "base",
@@ -814,7 +1013,11 @@ async function deleteAlbumFromCollection(album) {
     await deleteAlbum(album.id);
   } catch (error) {
     console.error("Could not delete record:", error);
-    alert("The record could not be deleted. Please try again.");
+    alert(
+      isStorageQuotaError(error)
+        ? "The record could not be deleted because browser storage is unavailable."
+        : "The record could not be deleted. Please try again."
+    );
     return;
   }
 
@@ -915,7 +1118,15 @@ function renderMovieTableRow(movie) {
 }
 
 async function renderAlbums() {
-  const allRecords = await getAlbums();
+  let allRecords;
+  try {
+    allRecords = await getAlbums();
+    collectionError.hidden = true;
+  } catch (error) {
+    showCollectionError();
+    throw error;
+  }
+  renderCollectionDashboard(allRecords);
   const albums = allRecords.filter(
     (record) => getRecordType(record) === catalogMode
   );
@@ -1004,7 +1215,7 @@ async function renderAlbums() {
         `${recentlyAddedCount} added in the last 30 days · ` +
         `${recentlyEditedCount} edited in the last 30 days`;
 
-
+  updateStorageEstimate();
 
   const sortMode = collectionSort.value;
 
@@ -1246,11 +1457,124 @@ function resetFormForNewAlbum(keepPanelOpen = false) {
     catalogMode === "movie" ? "Add a Movie" : "Add a Record";
 }
 
+function escapeCsvCell(value) {
+  const text = value === null || value === undefined ? "" : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function getCsvTrackSummary(tracks = []) {
+  return tracks.map((track) => {
+    const location = [
+      track.side ? `Side ${track.side}` : "",
+      track.trackNumber ? `Track ${track.trackNumber}` : "",
+      track.title || ""
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const hasIssue = track.issue && track.issue.trim().toLowerCase() !== "none";
+    return hasIssue ? `${location} — Issue: ${track.issue}` : location;
+  }).join("; ");
+}
+
+function exportCatalogCsv(records) {
+  const headers = [
+    "Media type",
+    "Artist",
+    "Album",
+    "Title",
+    "Format",
+    "Director",
+    "Cinematographer",
+    "Actors",
+    "Release date",
+    "Pressing year",
+    "Release year",
+    "Tracks and issues",
+    "Vinyl condition",
+    "Sleeve condition",
+    "Needs replacement",
+    "Genre",
+    "Storage location",
+    "Price paid (USD)",
+    "Owner",
+    "Date added",
+    "Last edited",
+    "Cover image names"
+  ];
+  const rows = records.map((record) => [
+    getRecordType(record) === "movie" ? "Movie" : "Vinyl",
+    record.artist,
+    record.album,
+    record.title,
+    record.format,
+    record.director,
+    record.cinematographer,
+    record.actors,
+    record.releaseDate,
+    record.pressingYear,
+    record.releaseYear,
+    getCsvTrackSummary(record.tracks || []),
+    record.vinylCondition || record.condition,
+    record.sleeveCondition,
+    getRecordType(record) === "movie"
+      ? ""
+      : record.needsReplacement
+        ? "Yes"
+        : "No",
+    record.genre,
+    record.storageLocation,
+    record.purchasePrice,
+    record.owner,
+    record.createdAt,
+    record.updatedAt,
+    (record.images || []).map((image) => image.name).filter(Boolean).join("; ")
+  ]);
+  const csv = "\uFEFF" +
+    [headers, ...rows]
+      .map((row) => row.map(escapeCsvCell).join(","))
+      .join("\r\n");
+  const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const downloadUrl = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  const date = new Date().toISOString().slice(0, 10);
+  const mediaName = catalogMode === "movie" ? "movies" : "vinyl";
+
+  link.href = downloadUrl;
+  link.download = `analog-media-tracker-${mediaName}-${date}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+}
+
+exportCsvButton.addEventListener("click", async () => {
+  try {
+    const records = (await getAlbums()).filter(
+      (record) => getRecordType(record) === catalogMode
+    );
+    if (records.length === 0) {
+      alert(`There are no ${catalogMode === "movie" ? "movies" : "vinyl records"} to export.`);
+      return;
+    }
+
+    exportCatalogCsv(records);
+  } catch (error) {
+    console.error("Could not export catalog CSV:", error);
+    alert("The catalog CSV could not be created. Please try again.");
+  }
+});
+
+printInventoryButton.addEventListener("click", () => {
+  window.print();
+});
+
 addRecordPanel.addEventListener("toggle", () => {
   if (addRecordPanel.open && editingAlbumId === null) {
     resetFormForNewAlbum(true);
     if (catalogMode === "vinyl") {
       artistInput.focus();
+    } else {
+      form.elements.movieTitle.focus();
     }
   }
 });
@@ -1395,8 +1719,10 @@ function renderAlbumImagePreview(images) {
 albumImageInput.addEventListener("change", async () => {
   const files = [...albumImageInput.files];
 
-  if (files.length > 4) {
-    alert("Choose up to 4 album-art images.");
+  if (editingAlbumImages.length + files.length > 4) {
+    alert(
+      "You can keep up to 4 images per record. Remove an existing image before adding more."
+    );
     albumImageInput.value = "";
     return;
   }
@@ -1498,7 +1824,7 @@ form.addEventListener("submit", async (event) => {
 
   const record = catalogMode === "movie"
     ? {
-      id: editingAlbumId || crypto.randomUUID(),
+      id: editingAlbumId || createRecordId(),
       mediaType: "movie",
       title: toTitleCase(formData.get("movieTitle").trim()),
       format: formData.get("format"),
@@ -1515,7 +1841,7 @@ form.addEventListener("submit", async (event) => {
       images: [...editingAlbumImages, ...pendingAlbumImages]
     }
     : {
-      id: editingAlbumId || crypto.randomUUID(),
+      id: editingAlbumId || createRecordId(),
       mediaType: "vinyl",
       artist: toTitleCase(formData.get("artist").trim()),
       album: toTitleCase(formData.get("album").trim()),
@@ -1539,7 +1865,11 @@ form.addEventListener("submit", async (event) => {
     await renderAlbums();
   } catch (error) {
     console.error("Could not save record:", error);
-    alert("The record could not be saved. Please try again.");
+    alert(
+      isStorageQuotaError(error)
+        ? "The record could not be saved because browser storage is full. Export a backup and remove some cover art or records."
+        : "The record could not be saved. Please try again."
+    );
   }
 });
 

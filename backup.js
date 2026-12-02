@@ -9,52 +9,6 @@ const restorePreviewAdditions = document.getElementById("restore-preview-additio
 const restorePreviewUpdates = document.getElementById("restore-preview-updates");
 const restorePreviewSkips = document.getElementById("restore-preview-skips");
 
-function isValidTrack(track) {
-  return (
-    track &&
-    typeof track === "object" &&
-    typeof track.side === "string" &&
-    typeof track.trackNumber === "string" &&
-    typeof track.title === "string" &&
-    typeof track.issue === "string"
-  );
-}
-
-function isValidAlbum(album) {
-  if (
-    album &&
-    typeof album === "object" &&
-    album.mediaType === "movie"
-  ) {
-    return (
-      typeof album.id === "string" &&
-      album.id.trim() !== "" &&
-      typeof album.title === "string" &&
-      album.title.trim() !== "" &&
-      ["DVD", "Blu-ray", "VHS"].includes(album.format) &&
-      typeof album.director === "string" &&
-      typeof album.cinematographer === "string" &&
-      typeof album.actors === "string" &&
-      typeof album.releaseYear === "string"
-    );
-  }
-
-  return (
-    album &&
-    typeof album === "object" &&
-    (album.mediaType === undefined || album.mediaType === "vinyl") &&
-    typeof album.id === "string" &&
-    album.id.trim() !== "" &&
-    typeof album.artist === "string" &&
-    typeof album.album === "string" &&
-    typeof album.releaseDate === "string" &&
-    typeof album.pressingYear === "string" &&
-    typeof album.condition === "string" &&
-    Array.isArray(album.tracks) &&
-    album.tracks.every(isValidTrack)
-  );
-}
-
 function downloadBackup(albums, filenamePrefix) {
   const backup = {
     app: "AnalogMediaTracker",
@@ -128,98 +82,31 @@ exportOwnerBackupButton.addEventListener("click", async () => {
   }
 });
 
-function albumSignature(album) {
-  if (album.mediaType === "movie") {
-    return JSON.stringify({
-      mediaType: "movie",
-      title: (album.title || "").trim().toLowerCase(),
-      format: album.format || "",
-      director: (album.director || "").trim().toLowerCase(),
-      cinematographer: (album.cinematographer || "").trim().toLowerCase(),
-      actors: (album.actors || "").trim().toLowerCase(),
-      releaseYear: album.releaseYear || ""
-    });
-  }
-
-  // Compare album contents without using the ID.
-  // Sorting track copies makes track order irrelevant to duplicate detection.
-  const tracks = (album.tracks || [])
-    .map((track) => ({
-      side: track.side || "",
-      trackNumber: track.trackNumber || "",
-      title: track.title || "",
-      issue: track.issue || ""
-    }))
-    .sort((a, b) =>
-      `${a.side}|${a.trackNumber}|${a.title}|${a.issue}`.localeCompare(
-        `${b.side}|${b.trackNumber}|${b.title}|${b.issue}`
-      )
-    );
-
-  return JSON.stringify({
-    artist: (album.artist || "").trim().toLowerCase(),
-    album: (album.album || "").trim().toLowerCase(),
-    releaseDate: album.releaseDate || "",
-    pressingYear: album.pressingYear || "",
-    condition: album.condition || "",
-    tracks
-  });
-}
-
-function createBackupRestorePlan(backupAlbums, existingAlbums) {
-  const knownAlbums = [...existingAlbums];
-  const indexById = new Map(
-    existingAlbums.map((album, index) => [album.id, index])
-  );
-  const operations = [];
-  let importedCount = 0;
-  let updatedCount = 0;
-  let skippedCount = 0;
-
-  for (const originalAlbum of backupAlbums) {
-    const album = {
-      ...originalAlbum,
-      ...(Array.isArray(originalAlbum.tracks)
-        ? { tracks: originalAlbum.tracks.map((track) => ({ ...track })) }
-        : {})
-    };
-
-    const existingIndex = indexById.get(album.id);
-
-    if (existingIndex !== undefined) {
-      operations.push(album);
-      knownAlbums[existingIndex] = album;
-      updatedCount += 1;
-      continue;
-    }
-
-    const matchingContent = knownAlbums.some(
-      (existingAlbum) =>
-        albumSignature(existingAlbum) === albumSignature(album)
-    );
-
-    if (matchingContent) {
-      skippedCount += 1;
-      continue;
-    }
-
-    operations.push(album);
-    indexById.set(album.id, knownAlbums.length);
-    knownAlbums.push(album);
-    importedCount += 1;
-  }
-
-  return { operations, importedCount, updatedCount, skippedCount };
-}
-
 function confirmBackupRestore(file, plan) {
   restorePreviewFile.textContent = file.name;
   restorePreviewAdditions.textContent =
     `Add: ${plan.importedCount} record(s)`;
   restorePreviewUpdates.textContent =
     `Replace existing: ${plan.updatedCount} record(s) with matching IDs`;
+  const matchingCount =
+    plan.skippedCount -
+    plan.skippedNewerCount -
+    plan.skippedTimestampConflictCount;
+  const skipReasons = [];
+  if (matchingCount > 0) {
+    skipReasons.push(`${matchingCount} already matching`);
+  }
+  if (plan.skippedNewerCount > 0) {
+    skipReasons.push(`${plan.skippedNewerCount} newer local version(s)`);
+  }
+  if (plan.skippedTimestampConflictCount > 0) {
+    skipReasons.push(
+      `${plan.skippedTimestampConflictCount} with missing, invalid, or equal timestamps`
+    );
+  }
   restorePreviewSkips.textContent =
-    `Skip: ${plan.skippedCount} record(s) with matching content`;
+    `Skip: ${plan.skippedCount} record(s)` +
+    (skipReasons.length ? ` (${skipReasons.join("; ")})` : "");
 
   return new Promise((resolve) => {
     restorePreviewDialog.addEventListener(
@@ -251,7 +138,13 @@ restoreBackupFile.addEventListener("change", async () => {
     }
 
     if (!backup.albums.every(isValidAlbum)) {
-      throw new Error("One or more records or tracks in the file are invalid.");
+      throw new Error(
+        "One or more records, tracks, or images in the file are invalid."
+      );
+    }
+
+    if (!hasUniqueAlbumIds(backup.albums)) {
+      throw new Error("The backup contains duplicate record IDs.");
     }
 
     if (backup.albums.length === 0) {
@@ -267,15 +160,41 @@ restoreBackupFile.addEventListener("change", async () => {
       return;
     }
 
-    for (const album of plan.operations) {
-      await saveAlbum(album);
+    if (plan.operations.length > 0) {
+      await saveAlbums(plan.operations);
     }
 
-    await renderAlbums();
+    try {
+      await renderAlbums();
+    } catch (error) {
+      console.error("Backup restored, but the collection could not refresh:", error);
+      alert(
+        "The backup was restored, but the collection could not refresh. Reload the app to view it."
+      );
+      return;
+    }
+
+    const matchingSkippedCount =
+      plan.skippedCount -
+      plan.skippedNewerCount -
+      plan.skippedTimestampConflictCount;
+    const skipDetails = [];
+    if (matchingSkippedCount > 0) {
+      skipDetails.push(`${matchingSkippedCount} already matching`);
+    }
+    if (plan.skippedNewerCount > 0) {
+      skipDetails.push(`${plan.skippedNewerCount} newer local version(s)`);
+    }
+    if (plan.skippedTimestampConflictCount > 0) {
+      skipDetails.push(
+        `${plan.skippedTimestampConflictCount} with conflicting timestamps`
+      );
+    }
 
     alert(
-      `Added ${plan.importedCount} record(s), updated or re-saved ${plan.updatedCount}, ` +
-      `and skipped ${plan.skippedCount} record(s) with matching content.`
+      `Added ${plan.importedCount} record(s), updated ${plan.updatedCount}, ` +
+      `and skipped ${plan.skippedCount} record(s)` +
+      (skipDetails.length ? ` (${skipDetails.join("; ")}).` : ".")
     );
 
 
@@ -283,8 +202,12 @@ restoreBackupFile.addEventListener("change", async () => {
   } catch (error) {
     console.error("Could not restore the backup:", error);
     alert(
-      "The backup could not be restored. Make sure you selected a valid " +
-      "AnalogMediaTracker JSON backup."
+      error && error.message === "The backup contains duplicate record IDs."
+        ? "The backup contains duplicate record IDs and cannot be restored safely."
+        : isStorageQuotaError(error)
+          ? "The restore could not be completed because browser storage is full. The collection was left unchanged."
+          : "The backup could not be restored. Make sure you selected a valid " +
+            "AnalogMediaTracker JSON backup."
     );
   } finally {
     restoreBackupFile.value = "";

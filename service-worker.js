@@ -1,4 +1,4 @@
-const CACHE_NAME = "analog-media-tracker-v27";
+const CACHE_NAME = "analog-media-tracker-v30";
 
 const APP_FILES = [
   "./",
@@ -6,6 +6,7 @@ const APP_FILES = [
   "./user-guide.html",
   "./styles.css",
   "./database.js",
+  "./collection-utils.js",
   "./app.js",
   "./backup.js",
   "./manifest.json",
@@ -17,8 +18,6 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES))
   );
-
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -26,13 +25,21 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((cacheNames) =>
       Promise.all(
         cacheNames
-          .filter((cacheName) => cacheName !== CACHE_NAME)
+          .filter(
+            (cacheName) =>
+              cacheName.startsWith("analog-media-tracker-") &&
+              cacheName !== CACHE_NAME
+          )
           .map((cacheName) => caches.delete(cacheName))
-      )
+      ).then(() => self.clients.claim())
     )
   );
+});
 
-  self.clients.claim();
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    event.waitUntil(self.skipWaiting());
+  }
 });
 
 self.addEventListener("fetch", (event) => {
@@ -43,28 +50,31 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then(async (cachedResponse) => {
+  event.respondWith((async () => {
+    try {
+      const networkResponse = await fetch(request);
+
+      if (networkResponse.ok) {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, networkResponse.clone());
+        } catch (error) {
+          console.warn("Could not update the app cache:", error);
+        }
+      }
+
+      return networkResponse;
+    } catch (error) {
+      const cachedResponse = await caches.match(request);
       if (cachedResponse) {
         return cachedResponse;
       }
 
-      try {
-        const networkResponse = await fetch(request);
-
-        if (networkResponse.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put(request, networkResponse.clone());
-        }
-
-        return networkResponse;
-      } catch (error) {
-        if (request.mode === "navigate") {
-          return caches.match("./index.html");
-        }
-
-        throw error;
+      if (request.mode === "navigate") {
+        return caches.match("./index.html");
       }
-    })
-  );
+
+      throw error;
+    }
+  })());
 });

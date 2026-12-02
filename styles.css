@@ -74,6 +74,24 @@ body {
   transition: color 180ms ease, background-color 180ms ease;
 }
 
+.app-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: 0.65rem 0.75rem 0.65rem 1rem;
+  color: var(--text);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 0.75rem;
+  font-weight: 600;
+}
+
+.app-update-banner[hidden] {
+  display: none;
+}
+
 .app-header {
   display: flex;
   align-items: center;
@@ -443,6 +461,97 @@ a:focus-visible {
   margin: 0;
   color: var(--text-muted);
   font-size: 0.9rem;
+}
+
+.collection-dashboard {
+  margin: 0.75rem 0 1rem;
+}
+
+.collection-dashboard > summary {
+  margin: 0;
+}
+
+.collection-dashboard-content {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.dashboard-metrics,
+.dashboard-breakdowns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.dashboard-metric,
+.dashboard-panel {
+  min-width: 0;
+  padding: 0.85rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+}
+
+.dashboard-metric {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.dashboard-metric span,
+.dashboard-panel h3 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.dashboard-metric strong {
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-panel ul,
+.dashboard-recent-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.dashboard-recent-list li + li,
+.dashboard-panel li + li {
+  margin-top: 0.3rem;
+}
+
+.backup-help-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.storage-warning,
+.collection-error {
+  margin: 0.5rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.storage-warning {
+  color: var(--text);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.collection-error {
+  color: var(--text);
+  background: var(--surface-muted);
+  border-color: var(--accent);
+}
+
+.storage-warning[hidden],
+.collection-error[hidden] {
+  display: none;
 }
 
 .collection-controls {
@@ -1404,5 +1513,126 @@ input[type="file"]::file-selector-button:hover {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  body:not(.user-guide-page) {
+    max-width: none;
+    padding: 0;
+    color: #000;
+    background: #fff;
+    font-size: 8pt;
+  }
+
+  body:not(.user-guide-page) .app-header,
+  .catalog-tabs,
+  .collection-controls,
+  .collection-dashboard,
+  #add-record-panel,
+  #collection-stats,
+  #storage-warning,
+  #collection-error,
+  #collection-gallery,
+  #artist-letter-nav,
+  #undo-delete-notice,
+  #back-to-top-button {
+    display: none !important;
+  }
+
+  .collection-view-content {
+    display: block !important;
+  }
+
+  body:not(.user-guide-page) > section {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    border: 0;
+    box-shadow: none;
+  }
+
+  #collection-table-view,
+  #collection-table-view[hidden] {
+    display: block !important;
+    max-width: none;
+    overflow: visible;
+    border: 0;
+  }
+
+  .table-wrapper {
+    display: block !important;
+  }
+
+  .table-scroll {
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .table-wrapper table {
+    display: table !important;
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    table-layout: auto;
+  }
+
+  .table-wrapper thead {
+    display: table-header-group !important;
+  }
+
+  .table-wrapper tbody {
+    display: table-row-group !important;
+  }
+
+  .table-wrapper tr {
+    display: table-row !important;
+  }
+
+  .table-wrapper thead th,
+  .table-wrapper th,
+  .table-wrapper td {
+    position: static !important;
+    min-width: 0 !important;
+    padding: 0.2rem;
+    color: #000;
+    background: #fff !important;
+    border: 1px solid #999;
+    box-shadow: none !important;
+    font-size: 7pt;
+    overflow-wrap: anywhere;
+  }
+
+  .table-wrapper tbody td {
+    display: table-cell !important;
+  }
+
+  .table-wrapper th:last-child,
+  .table-wrapper td:last-child {
+    display: none !important;
+  }
+
+  .table-wrapper tbody tr {
+    break-inside: avoid;
+  }
+
+  .table-wrapper img {
+    width: 28px !important;
+    height: 28px !important;
+    object-fit: cover;
+  }
+
+  .table-wrapper td details:not([open]) > :not(summary) {
+    display: block !important;
+  }
+
+  .table-wrapper td details > summary {
+    display: none;
   }
 }

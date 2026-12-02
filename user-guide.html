@@ -41,6 +41,7 @@
       <a href="#getting-started">Get started</a>
       <a href="#add-record">Add and edit records</a>
       <a href="#browse">Browse your collection</a>
+      <a href="#export-print">Export or print</a>
       <a href="#backups">Backups</a>
       <a href="#install">Add to a device</a>
       <a href="#updates">Updates and offline use</a>
@@ -110,6 +111,11 @@
       <h2>Browse your collection</h2>
       <ul>
         <li>
+          Open <strong>Collection dashboard</strong> for collection-wide totals,
+          cost, top genres and owners, vinyl replacement needs, and recent
+          activity.
+        </li>
+        <li>
           Switch between <strong>Table</strong>, a compact list, and
           <strong>Gallery</strong>, album cards with cover art.
         </li>
@@ -137,6 +143,23 @@
         <li>
           Use the <strong>Dark mode</strong> switch to choose a theme, or
           <strong>Use system</strong> to follow your device setting.
+        </li>
+      </ul>
+    </section>
+
+    <section class="user-guide-section" id="export-print">
+      <h2>Export or print an inventory</h2>
+      <ul>
+        <li>
+          Open <strong>Backup and help</strong>, then choose
+          <strong>Export catalog CSV</strong> to download all records in the
+          selected catalog. The CSV includes catalog details, track and issue
+          notes, dates, and cover-image filenames.
+        </li>
+        <li>
+          Choose <strong>Print visible inventory</strong> to print the current
+          table results. Search and filters apply; track details are included
+          and action buttons are omitted.
         </li>
       </ul>
     </section>
@@ -171,9 +194,11 @@
           preview, and choose <strong>Restore backup</strong>.
         </li>
         <li>
-          Restore adds new records and updates records with matching IDs. It
-          does not delete records absent from the backup, and it skips records
-          whose contents already match.
+          Restore adds new records and updates records with matching IDs only
+          when the backup has a valid timestamp newer than the local record. If
+          timestamps match or either is missing or invalid, the local version
+          is kept. Restore does not delete records absent from the backup, and
+          it skips records whose contents already match.
         </li>
       </ul>
     </section>
@@ -243,12 +268,18 @@
       <h2>Updates and offline use</h2>
       <p>
         Open the app while online from time to time so it can receive updates.
-        If it looks out of date after an update, close the app completely and
-        reopen it while online.
+        When a new app version is ready, an <strong>An update is ready</strong>
+        banner appears. Choose <strong>Reload</strong> to activate it.
       </p>
       <p>
         After the first successful online visit, the app may remain available
         offline. Keep a backup even if you use it offline.
+      </p>
+      <p>
+        The collection page may show estimated browser-storage use. If browser
+        storage is nearly full, a warning appears. If it becomes full, saving
+        or deleting records may stop working until storage is freed or a backup
+        is exported.
       </p>
     </section>
 

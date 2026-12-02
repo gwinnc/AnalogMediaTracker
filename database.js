@@ -60,6 +60,45 @@ async function saveAlbum(album) {
   });
 }
 
+async function saveAlbums(albums) {
+  const database = await openCollectionDB();
+
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORE_NAME, "readwrite");
+    const store = transaction.objectStore(STORE_NAME);
+    const now = new Date().toISOString();
+
+    for (const album of albums) {
+      const request = store.get(album.id);
+      request.onsuccess = () => {
+        const existingAlbum = request.result;
+        store.put({
+          ...album,
+          createdAt:
+            album.createdAt || existingAlbum?.createdAt || now,
+          updatedAt:
+            album.updatedAt || now
+        });
+      };
+    }
+
+    transaction.oncomplete = () => {
+      database.close();
+      resolve();
+    };
+
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error);
+    };
+
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error);
+    };
+  });
+}
+
 async function getAlbums() {
   const database = await openCollectionDB();
 
@@ -94,6 +133,11 @@ async function deleteAlbum(id) {
     };
 
     transaction.onerror = () => {
+      database.close();
+      reject(transaction.error);
+    };
+
+    transaction.onabort = () => {
       database.close();
       reject(transaction.error);
     };
