@@ -429,6 +429,7 @@ undoDeleteButton.addEventListener("click", async () => {
 
 
 let editingAlbumId = null;
+let wasNeedsReplacementWhenEditing = false;
 
 function createRecordId() {
   if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
@@ -1769,6 +1770,7 @@ function loadAlbumForEditing(album) {
   const isMovie = getRecordType(album) === "movie";
   setCatalogMode(isMovie ? "movie" : "vinyl");
   editingAlbumId = album.id;
+  wasNeedsReplacementWhenEditing = album.needsReplacement === true;
   vinylCatalogToggle.disabled = true;
   movieCatalogToggle.disabled = true;
   albumImageInput.value = "";
@@ -1825,6 +1827,7 @@ function loadAlbumForEditing(album) {
 
 function resetFormForNewAlbum(keepPanelOpen = false) {
   editingAlbumId = null;
+  wasNeedsReplacementWhenEditing = false;
   promotingWishlistItemId = null;
   vinylCatalogToggle.disabled = false;
   movieCatalogToggle.disabled = false;
@@ -2350,6 +2353,10 @@ form.addEventListener("submit", async (event) => {
     };
 
   const wishlistItemId = promotingWishlistItemId;
+  const shouldOfferReplacementWishlist =
+    record.mediaType === "vinyl" &&
+    record.needsReplacement === true &&
+    !wasNeedsReplacementWhenEditing;
   const removeFromWishlist = wishlistItemId
     ? window.confirm(
       "The wishlist notes will transfer, but target price is not the price paid. " +
@@ -2370,6 +2377,32 @@ form.addEventListener("submit", async (event) => {
         : "The record could not be saved. Please try again."
     );
     return;
+  }
+
+  const addReplacementToWishlist = shouldOfferReplacementWishlist &&
+    window.confirm(
+      `"${record.album}" is marked as needing replacement. Add it to your wishlist?`
+    );
+  if (addReplacementToWishlist) {
+    try {
+      await saveWishlistItem({
+        id: createRecordId(),
+        mediaType: "vinyl",
+        title: record.album,
+        creator: record.artist,
+        format: "",
+        targetPrice: "",
+        priority: "Normal",
+        notes: ""
+      });
+    } catch (error) {
+      console.error("Could not add replacement to the wishlist:", error);
+      alert(
+        isStorageQuotaError(error)
+          ? "The record was saved, but the wishlist item could not be added because browser storage is full."
+          : "The record was saved, but the wishlist item could not be added."
+      );
+    }
   }
 
   resetFormForNewAlbum();

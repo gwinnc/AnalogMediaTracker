@@ -11,6 +11,7 @@ Your records are saved in the browser on the device you use. They are not synced
 Choose **Vinyl** or **Movies** above the collection to switch catalogs.
 
 - In **Vinyl**, enter the artist and album name, then add tracks and any pressing, condition, replacement, genre, storage, price, or owner details.
+- When you save a vinyl record newly marked **Needs replacement**, the app asks whether to add it to your wishlist. Choose **OK** to add the album and artist, or **Cancel** to skip it.
 - In **Movies**, enter a title. Choose DVD, Blu-ray, or VHS (DVD is selected by default); director, cinematographer, actors, release year, genre, storage location, price, and owner are optional.
 - Add optional **Notes** for details you want to keep with a record. Open **Loan details** to record who borrowed it and when; borrower is required when **Loaned out** is selected.
 - Optionally add up to four cover-art images. The first image is the cover. Choose **Make cover** under another image to change it. Select × to remove an image, or select an image to view it larger.

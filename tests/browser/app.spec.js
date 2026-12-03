@@ -53,6 +53,53 @@ test("adds, edits, deletes, and undoes deleting a vinyl record", async ({ page }
   ).toContainText("Updated Album");
 });
 
+test("offers to add newly flagged replacement records to the wishlist", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page.locator("#add-record-summary").click();
+  await page.locator("#artist").fill("Replacement Artist");
+  await page.locator("#album").fill("Replacement Album");
+  await page.locator("#needs-replacement").check();
+
+  const acceptedPrompt = page.waitForEvent("dialog").then((dialog) => {
+    expect(dialog.message()).toContain("Replacement Album");
+    return dialog.accept();
+  });
+  await page.locator("#save-album-button").click();
+  await acceptedPrompt;
+
+  const collectionRow = page.locator("#collection-table-body tr[data-album-id]");
+  await expect(collectionRow).toContainText("Needs replacement");
+  await page.locator("#wishlist-toggle").click();
+  const wishlistRow = page.locator("#wishlist-table-body tr[data-wishlist-id]");
+  await expect(wishlistRow).toContainText("Replacement Album");
+  await expect(wishlistRow).toContainText("Replacement Artist");
+});
+
+test("allows declining the replacement wishlist offer and prompts when editing", async ({
+  page
+}) => {
+  await page.goto("/");
+  await addVinyl(page, "Edit Artist", "Edit Album");
+  const row = page.locator("#collection-table-body tr[data-album-id]");
+  await row.getByRole("button", { name: "View / Edit" }).click();
+  await page.locator("#needs-replacement").check();
+
+  const dismissedPrompt = page.waitForEvent("dialog").then((dialog) => {
+    expect(dialog.message()).toContain("Edit Album");
+    return dialog.dismiss();
+  });
+  await page.locator("#save-album-button").click();
+  await dismissedPrompt;
+
+  await expect(row).toContainText("Needs replacement");
+  await page.locator("#wishlist-toggle").click();
+  await expect(page.locator("#wishlist-table-body")).toContainText(
+    "Your wishlist is empty"
+  );
+});
+
 test("restore skips older data and accepts a newer backup version", async ({ page }) => {
   await page.goto("/");
   await addVinyl(page, "Restore Artist", "Restore Album");
