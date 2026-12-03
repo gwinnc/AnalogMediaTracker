@@ -458,6 +458,28 @@ test("provides a valid Apple Home Screen icon", async ({ page }) => {
   expect(dimensions).toEqual({ width: 180, height: 180 });
 });
 
+test("hides the last-edited date in vinyl shopping view", async ({ page }) => {
+  await page.goto("/");
+  await addVinyl(page, "Shopping Artist", "Shopping Album");
+
+  const lastEditedHeader = page
+    .locator("#vinyl-table-header th")
+    .filter({ hasText: "Last edited" });
+  const lastEditedCell = page
+    .locator("#collection-table-body tr[data-album-id] td")
+    .nth(12);
+  await expect(lastEditedHeader).toBeVisible();
+  await expect(lastEditedCell).toBeVisible();
+
+  await page.locator("#shopping-view-toggle").click();
+  await expect(lastEditedHeader).toBeHidden();
+  await expect(lastEditedCell).toBeHidden();
+
+  await page.locator("#shopping-view-toggle").click();
+  await expect(lastEditedHeader).toBeVisible();
+  await expect(lastEditedCell).toBeVisible();
+});
+
 test("offline reload works and app updates wait for the user", async ({ page, context }) => {
   await page.goto("/");
   await page.evaluate(async () => {

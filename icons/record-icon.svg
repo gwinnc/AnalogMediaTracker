@@ -4,5 +4,5 @@
   <circle cx="256" cy="256" r="130" fill="none" stroke="#555555" stroke-width="8"/>
   <circle cx="256" cy="256" r="92" fill="none" stroke="#555555" stroke-width="8"/>
   <circle cx="256" cy="256" r="54" fill="#d34d3f"/>
-  <circle cx="256" cy="256" r="9" fill="#f4f0e8"/>
+  <text x="256" y="275" text-anchor="middle" fill="#f4f0e8" font-family="Arial, Helvetica, sans-serif" font-size="52" font-weight="700" letter-spacing="-2">MT</text>
 </svg>

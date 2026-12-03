@@ -72,6 +72,13 @@ old Home Screen app to refresh its icon, export a full backup: removing the app
 can erase its local collection. After saving the backup somewhere safe, remove
 the old app and add it again.
 
+Two icon lettering styles are available: the active clean sans-serif `MT`
+design (`icons/apple-touch-icon.png` and `icons/record-icon.svg`) and a retro
+serif `MT` design (`icons/apple-touch-icon-retro.png` and
+`icons/record-icon-retro.svg`). To use the retro version, update the Apple icon
+link in `index.html` and the matching PNG and SVG paths in `manifest.json`, then
+remove and re-add the Home Screen app to refresh its icon.
+
 ### Android phone or tablet
 
 1. Open the app in **Chrome**.

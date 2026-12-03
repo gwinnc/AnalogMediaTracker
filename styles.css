@@ -697,6 +697,11 @@ a:focus-visible {
   margin: 0;
 }
 
+.table-wrapper.shopping-view th:nth-child(13),
+.table-wrapper.shopping-view td:nth-child(13) {
+  display: none;
+}
+
 .collection-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
