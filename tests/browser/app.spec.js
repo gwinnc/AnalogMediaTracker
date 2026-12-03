@@ -480,6 +480,119 @@ test("hides the last-edited date in vinyl shopping view", async ({ page }) => {
   await expect(lastEditedCell).toBeVisible();
 });
 
+test("keeps artist navigation clear of collection data and Back to top", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await addVinyl(page, "A Artist", "Navigation Album");
+  await page.evaluate(() => {
+    const navigation = document.querySelector("#artist-letter-nav");
+    document.querySelector("#collection-table-view").style.minHeight =
+      "1600px";
+    for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ#") {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = letter;
+      navigation.appendChild(button);
+    }
+    navigation.hidden = false;
+  });
+
+  const mobileLayout = await page.evaluate(() => {
+    const navigation = document
+      .querySelector("#artist-letter-nav")
+      .getBoundingClientRect();
+    const collection = document
+      .querySelector("#collection-table-view")
+      .getBoundingClientRect();
+    return {
+      navigationDirection: getComputedStyle(
+        document.querySelector("#artist-letter-nav")
+      ).flexDirection,
+      navigationLeft: navigation.left,
+      navigationBottom: navigation.bottom,
+      navigationScrollHeight: document.querySelector(
+        "#artist-letter-nav"
+      ).scrollHeight,
+      navigationClientHeight: document.querySelector(
+        "#artist-letter-nav"
+      ).clientHeight,
+      collectionRight: collection.right
+    };
+  });
+  expect(mobileLayout.navigationDirection).toBe("column");
+  expect(mobileLayout.navigationLeft).toBeGreaterThanOrEqual(
+    mobileLayout.collectionRight
+  );
+  expect(mobileLayout.navigationScrollHeight).toBeGreaterThan(
+    mobileLayout.navigationClientHeight
+  );
+
+  await page.evaluate(() => {
+    const navigation = document.querySelector("#artist-letter-nav");
+    window.scrollTo(
+      0,
+      navigation.getBoundingClientRect().top + window.scrollY + 100
+    );
+  });
+  await expect(page.locator("#back-to-top-button")).toBeVisible();
+
+  const scrolledMobileLayout = await page.evaluate(() => {
+    const navigation = document
+      .querySelector("#artist-letter-nav")
+      .getBoundingClientRect();
+    const backToTop = document
+      .querySelector("#back-to-top-button")
+      .getBoundingClientRect();
+    return {
+      navigationTop: navigation.top,
+      navigationBottom: navigation.bottom,
+      backToTopTop: backToTop.top
+    };
+  });
+  expect(scrolledMobileLayout.navigationTop).toBeGreaterThanOrEqual(0);
+  expect(scrolledMobileLayout.navigationTop).toBeLessThan(20);
+  expect(scrolledMobileLayout.navigationBottom).toBeLessThan(
+    scrolledMobileLayout.backToTopTop
+  );
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => {
+    const navigation = document.querySelector("#artist-letter-nav");
+    window.scrollTo(
+      0,
+      navigation.getBoundingClientRect().top + window.scrollY + 100
+    );
+  });
+  const desktopLayout = await page.evaluate(() => {
+    const navigation = document
+      .querySelector("#artist-letter-nav")
+      .getBoundingClientRect();
+    const backToTop = document
+      .querySelector("#back-to-top-button")
+      .getBoundingClientRect();
+    const collection = document
+      .querySelector("#collection-table-view")
+      .getBoundingClientRect();
+    return {
+      navigationTop: navigation.top,
+      navigationBottom: navigation.bottom,
+      backToTopTop: backToTop.top,
+      navigationLeft: navigation.left,
+      collectionRight: collection.right
+    };
+  });
+  expect(desktopLayout.navigationTop).toBeGreaterThanOrEqual(0);
+  expect(desktopLayout.navigationTop).toBeLessThan(20);
+  expect(desktopLayout.navigationBottom).toBeLessThan(
+    desktopLayout.backToTopTop
+  );
+  expect(desktopLayout.navigationLeft).toBeGreaterThanOrEqual(
+    desktopLayout.collectionRight
+  );
+});
+
 test("offline reload works and app updates wait for the user", async ({ page, context }) => {
   await page.goto("/");
   await page.evaluate(async () => {
